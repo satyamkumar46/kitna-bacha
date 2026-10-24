@@ -1,70 +1,196 @@
 import { useAppNavigation } from '@/navigation';
+import { calculateExpenseProjection, calculateMonthStats } from '@/services/calculations/calculation';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { addExpense, ExpenseCategory } from '@/store/Slice/expenseSlice';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-type CategoryType = 'food' | 'travel' | 'recharge' | 'other';
+type CategoryKey = 'food' | 'travel' | 'recharge' | 'shopping' | 'entertainment' | 'other';
+type PaymentMode = 'UPI' | 'Cash' | 'Card' | 'NetBanking';
+
+interface CategoryOption {
+  key: CategoryKey;
+  label: string;
+  subtitle: string;
+  category: ExpenseCategory;
+  iconName: string;
+  iconFamily: 'MaterialCommunityIcons' | 'Ionicons' | 'Feather';
+  bgLight: string;
+  iconColor: string;
+}
+
+const CATEGORY_OPTIONS: CategoryOption[] = [
+  {
+    key: 'food',
+    label: 'Food',
+    subtitle: 'Tapri, Mess, Cafe',
+    category: 'Food & Dining',
+    iconName: 'hamburger',
+    iconFamily: 'MaterialCommunityIcons',
+    bgLight: '#CCFBF1',
+    iconColor: '#0D9488',
+  },
+  {
+    key: 'travel',
+    label: 'Travel',
+    subtitle: 'Auto, Metro, Bus',
+    category: 'Transport',
+    iconName: 'bus',
+    iconFamily: 'Ionicons',
+    bgLight: '#E0F2FE',
+    iconColor: '#0284C7',
+  },
+  {
+    key: 'recharge',
+    label: 'Recharge',
+    subtitle: 'Data & Metro card',
+    category: 'Bills & Utilities',
+    iconName: 'zap',
+    iconFamily: 'Feather',
+    bgLight: '#EEF2FF',
+    iconColor: '#4F46E5',
+  },
+  {
+    key: 'shopping',
+    label: 'Shopping',
+    subtitle: 'Books, Clothes & Tech',
+    category: 'Shopping',
+    iconName: 'cart-outline',
+    iconFamily: 'Ionicons',
+    bgLight: '#FEF3C7',
+    iconColor: '#D97706',
+  },
+  {
+    key: 'entertainment',
+    label: 'Fun',
+    subtitle: 'Movies, Games & Outing',
+    category: 'Entertainment',
+    iconName: 'game-controller-outline',
+    iconFamily: 'Ionicons',
+    bgLight: '#F3E8FF',
+    iconColor: '#9333EA',
+  },
+  {
+    key: 'other',
+    label: 'Other',
+    subtitle: 'Printouts, Hostel misc',
+    category: 'Other',
+    iconName: 'shape-outline',
+    iconFamily: 'MaterialCommunityIcons',
+    bgLight: '#F1F5F9',
+    iconColor: '#475569',
+  },
+];
+
+const PAYMENT_MODES: { key: PaymentMode; label: string; icon: string }[] = [
+  { key: 'UPI', label: 'UPI', icon: 'flash' },
+  { key: 'Cash', label: 'Cash', icon: 'cash' },
+  { key: 'Card', label: 'Card', icon: 'card' },
+  { key: 'NetBanking', label: 'NetBanking', icon: 'business' },
+];
 
 export default function AddExpenseScreen() {
   const navigation = useAppNavigation();
+  const dispatch = useAppDispatch();
 
-  // Initial daily budget
-  const dailyBudget = 320;
+  // Redux Store Data
+  const budget = useAppSelector((state) => state.budget);
+  const transactions = useAppSelector((state) => state.expenses.transactions);
 
-  // Form states
-  const [amount, setAmount] = useState<string>('120');
-  const [selectedCategory, setSelectedCategory] = useState<CategoryType>('food');
+  const { monthlyAllowance = 0, savingsTarget = 0, currency = '₹' } = budget;
+
+  // Form State
+  const [amount, setAmount] = useState<string>('0');
+  const [selectedCategoryKey, setSelectedCategoryKey] = useState<CategoryKey>('food');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [note, setNote] = useState<string>('');
-  const [isEditingAmount, setIsEditingAmount] = useState<boolean>(false);
 
-  // Parse numeric amount
+  // Bill Split Modal State
+  const [isSplitModalVisible, setIsSplitModalVisible] = useState(false);
+  const [splitCount, setSplitCount] = useState<number>(2);
+
+  // Budget calculations
+  const monthStats = useMemo(() => {
+    return calculateMonthStats(monthlyAllowance, savingsTarget, transactions);
+  }, [monthlyAllowance, savingsTarget, transactions]);
+
+  const dailyBudget = monthStats.dailyLimit;
   const parsedAmount = Math.max(0, parseFloat(amount) || 0);
-  const remainingBudget = dailyBudget - parsedAmount;
-  const isOverBudget = remainingBudget < 0;
 
-  // Progress segments
-  const spentRatio = Math.min(1, parsedAmount / dailyBudget);
-  const spentPercentage = Math.round(spentRatio * 100);
+  // Projection calculation for Safe Pocket Buffer
+  const projection = useMemo(() => {
+    return calculateExpenseProjection(dailyBudget, monthStats.todaySpent, parsedAmount);
+  }, [dailyBudget, monthStats.todaySpent, parsedAmount]);
 
-  // Category subtitles
-  const categorySubtitles: Record<CategoryType, string> = {
-    food: 'Food & Snacks',
-    travel: 'Commute & Travel',
-    recharge: 'Mobile & Metro',
-    other: 'Stationery & Hostel',
-  };
+  const selectedCategoryObj = useMemo(() => {
+    return CATEGORY_OPTIONS.find((c) => c.key === selectedCategoryKey) || CATEGORY_OPTIONS[0];
+  }, [selectedCategoryKey]);
 
+  // Handle Quick Add (+₹20, +₹50, +₹100)
   const handleQuickAdd = (value: number) => {
     const current = parseFloat(amount) || 0;
     setAmount((current + value).toString());
   };
 
+  // Split calculation
+  const calculatedShare = useMemo(() => {
+    if (parsedAmount <= 0) return 0;
+    return Math.round(parsedAmount / splitCount);
+  }, [parsedAmount, splitCount]);
+
+  const handleApplySplit = () => {
+    if (calculatedShare > 0) {
+      setAmount(calculatedShare.toString());
+      const splitNote = note ? `${note} (Split between ${splitCount})` : `Split with ${splitCount} roomies`;
+      setNote(splitNote);
+    }
+    setIsSplitModalVisible(false);
+  };
+
+  // Save Expense to Redux
   const handleSaveExpense = () => {
     if (parsedAmount <= 0) {
       Alert.alert('Invalid Amount', 'Please enter an expense amount greater than 0.');
       return;
     }
 
+    const title = note.trim() || selectedCategoryObj.subtitle.split(',')[0] || selectedCategoryObj.label;
+
+    dispatch(
+      addExpense({
+        id: Date.now().toString(),
+        title,
+        amount: parsedAmount,
+        category: selectedCategoryObj.category,
+        paymentMode,
+        date: new Date().toISOString(),
+        notes: note.trim() || undefined,
+      })
+    );
+
     Alert.alert(
-      'Expense Saved!',
-      `Added ₹${parsedAmount} for ${categorySubtitles[selectedCategory]}.`,
+      'Expense Saved! 🎉',
+      `Added ${currency}${parsedAmount} for ${selectedCategoryObj.label}.\nDaily balance updated.`,
       [
         {
-          text: 'OK',
+          text: 'Done',
           onPress: () => {
             if (navigation.canGoBack()) {
               navigation.goBack();
@@ -77,8 +203,15 @@ export default function AddExpenseScreen() {
     );
   };
 
-  const handleSplitWithFriends = () => {
-    Alert.alert('Split with Roomies', 'Select friends to split this ₹' + parsedAmount + ' bill with.');
+  const renderCategoryIcon = (option: CategoryOption, isSelected: boolean) => {
+    const iconColor = isSelected ? '#FFFFFF' : option.iconColor;
+    if (option.iconFamily === 'Ionicons') {
+      return <Ionicons name={option.iconName as any} size={22} color={iconColor} />;
+    }
+    if (option.iconFamily === 'Feather') {
+      return <Feather name={option.iconName as any} size={20} color={iconColor} />;
+    }
+    return <MaterialCommunityIcons name={option.iconName as any} size={22} color={iconColor} />;
   };
 
   return (
@@ -107,37 +240,42 @@ export default function AddExpenseScreen() {
               <View style={styles.walletIconBox}>
                 <Ionicons name="wallet-outline" size={16} color="#075246" />
               </View>
-              <Text style={styles.budgetTitle}>Daily Budget: ₹{dailyBudget}</Text>
+              <View>
+                <Text style={styles.budgetSublabel}>TODAY'S TARGET</Text>
+                <Text style={styles.budgetTitle}>
+                  Daily Limit: {currency}{dailyBudget}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.todaySpentBadge}>
+              <Text style={styles.todaySpentBadgeLabel}>Spent Today</Text>
+              <Text style={styles.todaySpentBadgeValue}>
+                {currency}{monthStats.todaySpent}
+              </Text>
             </View>
           </View>
 
           {/* Amount Question Card */}
           <View style={styles.amountCard}>
-            {/* Soft decorative background shape at top right */}
             <View style={styles.decorativeCornerShape} />
 
             <Text style={styles.amountPrompt}>How much did you spend?</Text>
 
-            {/* Big Amount Row */}
-            <TouchableOpacity
-              activeOpacity={0.9}
-              style={styles.amountDisplayRow}
-              onPress={() => setIsEditingAmount(true)}
-            >
-              <Text style={styles.rupeeSymbol}>₹</Text>
-              {isEditingAmount ? (
-                <TextInput
-                  style={styles.amountTextInput}
-                  value={amount}
-                  onChangeText={setAmount}
-                  keyboardType="numeric"
-                  autoFocus
-                  onBlur={() => setIsEditingAmount(false)}
-                />
-              ) : (
-                <Text style={styles.amountNumber}>{amount || '0'}</Text>
-              )}
-            </TouchableOpacity>
+            {/* Interactive Amount Row */}
+            <View style={styles.amountDisplayRow}>
+              <Text style={styles.rupeeSymbol}>{currency}</Text>
+              <TextInput
+                style={styles.amountTextInput}
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor="#CBD5E1"
+                maxLength={7}
+                selectTextOnFocus
+              />
+            </View>
 
             {/* Quick-add Pills */}
             <View style={styles.quickAddRow}>
@@ -146,7 +284,7 @@ export default function AddExpenseScreen() {
                 activeOpacity={0.7}
                 onPress={() => handleQuickAdd(20)}
               >
-                <Text style={styles.quickAddAmount}>+₹20 </Text>
+                <Text style={styles.quickAddAmount}>+{currency}20 </Text>
                 <Text style={styles.quickAddLabel}>Chai</Text>
               </TouchableOpacity>
 
@@ -155,7 +293,7 @@ export default function AddExpenseScreen() {
                 activeOpacity={0.7}
                 onPress={() => handleQuickAdd(50)}
               >
-                <Text style={styles.quickAddAmount}>+₹50 </Text>
+                <Text style={styles.quickAddAmount}>+{currency}50 </Text>
                 <Text style={styles.quickAddLabel}>Snack</Text>
               </TouchableOpacity>
 
@@ -164,8 +302,17 @@ export default function AddExpenseScreen() {
                 activeOpacity={0.7}
                 onPress={() => handleQuickAdd(100)}
               >
-                <Text style={styles.quickAddAmount}>+₹100 </Text>
+                <Text style={styles.quickAddAmount}>+{currency}100 </Text>
                 <Text style={styles.quickAddLabel}>Meal</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.quickAddPill}
+                activeOpacity={0.7}
+                onPress={() => handleQuickAdd(200)}
+              >
+                <Text style={styles.quickAddAmount}>+{currency}200 </Text>
+                <Text style={styles.quickAddLabel}>Party</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -174,174 +321,73 @@ export default function AddExpenseScreen() {
           <View style={styles.categorySection}>
             <View style={styles.categoryHeader}>
               <Text style={styles.categoryMainTitle}>Select Category</Text>
-              <Text style={styles.categorySubtitle}>
-                {categorySubtitles[selectedCategory]}
-              </Text>
+              <Text style={styles.categorySubtitle}>{selectedCategoryObj.subtitle}</Text>
             </View>
 
-            {/* 2x2 Grid */}
+            {/* Grid Container */}
             <View style={styles.gridContainer}>
-              {/* Food */}
-              <TouchableOpacity
-                style={[
-                  styles.categoryCard,
-                  selectedCategory === 'food' && styles.categoryCardSelected,
-                ]}
-                activeOpacity={0.8}
-                onPress={() => setSelectedCategory('food')}
-              >
-                <View
-                  style={[
-                    styles.categoryIconBox,
-                    selectedCategory === 'food' && styles.categoryIconBoxSelected,
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name="hamburger"
-                    size={24}
-                    color={selectedCategory === 'food' ? '#FFFFFF' : '#0D9488'}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.categoryTitle,
-                    selectedCategory === 'food' && styles.categoryTitleSelected,
-                  ]}
-                >
-                  Food
-                </Text>
-                <Text
-                  style={[
-                    styles.categoryMeta,
-                    selectedCategory === 'food' && styles.categoryMetaSelected,
-                  ]}
-                >
-                  Tapri, Mess, Car
-                </Text>
-              </TouchableOpacity>
+              {CATEGORY_OPTIONS.map((item) => {
+                const isSelected = selectedCategoryKey === item.key;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.categoryCard, isSelected && styles.categoryCardSelected]}
+                    activeOpacity={0.8}
+                    onPress={() => setSelectedCategoryKey(item.key)}
+                  >
+                    <View
+                      style={[
+                        styles.categoryIconBox,
+                        { backgroundColor: item.bgLight },
+                        isSelected && styles.categoryIconBoxSelected,
+                      ]}
+                    >
+                      {renderCategoryIcon(item, isSelected)}
+                    </View>
+                    <Text style={[styles.categoryTitle, isSelected && styles.categoryTitleSelected]}>
+                      {item.label}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.categoryMeta, isSelected && styles.categoryMetaSelected]}
+                    >
+                      {item.subtitle}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
 
-              {/* Travel */}
-              <TouchableOpacity
-                style={[
-                  styles.categoryCard,
-                  selectedCategory === 'travel' && styles.categoryCardSelected,
-                ]}
-                activeOpacity={0.8}
-                onPress={() => setSelectedCategory('travel')}
-              >
-                <View
-                  style={[
-                    styles.categoryIconBox,
-                    selectedCategory === 'travel'
-                      ? styles.categoryIconBoxSelected
-                      : { backgroundColor: '#E0F2FE' },
-                  ]}
-                >
-                  <Ionicons
-                    name="bus"
-                    size={22}
-                    color={selectedCategory === 'travel' ? '#FFFFFF' : '#0284C7'}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.categoryTitle,
-                    selectedCategory === 'travel' && styles.categoryTitleSelected,
-                  ]}
-                >
-                  Travel
-                </Text>
-                <Text
-                  style={[
-                    styles.categoryMeta,
-                    selectedCategory === 'travel' && styles.categoryMetaSelected,
-                  ]}
-                >
-                  Auto, Metro, Bus
-                </Text>
-              </TouchableOpacity>
-
-              {/* Recharge */}
-              <TouchableOpacity
-                style={[
-                  styles.categoryCard,
-                  selectedCategory === 'recharge' && styles.categoryCardSelected,
-                ]}
-                activeOpacity={0.8}
-                onPress={() => setSelectedCategory('recharge')}
-              >
-                <View
-                  style={[
-                    styles.categoryIconBox,
-                    selectedCategory === 'recharge'
-                      ? styles.categoryIconBoxSelected
-                      : { backgroundColor: '#EEF2FF' },
-                  ]}
-                >
-                  <Feather
-                    name="zap"
-                    size={20}
-                    color={selectedCategory === 'recharge' ? '#FFFFFF' : '#4F46E5'}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.categoryTitle,
-                    selectedCategory === 'recharge' && styles.categoryTitleSelected,
-                  ]}
-                >
-                  Recharge
-                </Text>
-                <Text
-                  style={[
-                    styles.categoryMeta,
-                    selectedCategory === 'recharge' && styles.categoryMetaSelected,
-                  ]}
-                >
-                  Data, Metro card
-                </Text>
-              </TouchableOpacity>
-
-              {/* Other */}
-              <TouchableOpacity
-                style={[
-                  styles.categoryCard,
-                  selectedCategory === 'other' && styles.categoryCardSelected,
-                ]}
-                activeOpacity={0.8}
-                onPress={() => setSelectedCategory('other')}
-              >
-                <View
-                  style={[
-                    styles.categoryIconBox,
-                    selectedCategory === 'other'
-                      ? styles.categoryIconBoxSelected
-                      : { backgroundColor: '#EEF2FF' },
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name="shape-outline"
-                    size={22}
-                    color={selectedCategory === 'other' ? '#FFFFFF' : '#0284C7'}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.categoryTitle,
-                    selectedCategory === 'other' && styles.categoryTitleSelected,
-                  ]}
-                >
-                  Other
-                </Text>
-                <Text
-                  style={[
-                    styles.categoryMeta,
-                    selectedCategory === 'other' && styles.categoryMetaSelected,
-                  ]}
-                >
-                  Printouts, Hostel
-                </Text>
-              </TouchableOpacity>
+          {/* Payment Mode Selector */}
+          <View style={styles.paymentModeSection}>
+            <Text style={styles.sectionTitle}>Paid via</Text>
+            <View style={styles.paymentModeRow}>
+              {PAYMENT_MODES.map((mode) => {
+                const isSelected = paymentMode === mode.key;
+                return (
+                  <TouchableOpacity
+                    key={mode.key}
+                    style={[styles.paymentModePill, isSelected && styles.paymentModePillSelected]}
+                    onPress={() => setPaymentMode(mode.key)}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons
+                      name={mode.icon as any}
+                      size={15}
+                      color={isSelected ? '#075246' : '#64748B'}
+                    />
+                    <Text
+                      style={[
+                        styles.paymentModeText,
+                        isSelected && styles.paymentModeTextSelected,
+                      ]}
+                    >
+                      {mode.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
 
@@ -349,14 +395,10 @@ export default function AddExpenseScreen() {
           <View style={styles.noteSection}>
             <Text style={styles.noteTitle}>Note (optional)</Text>
             <View style={styles.noteInputCard}>
-              <MaterialCommunityIcons
-                name="playlist-edit"
-                size={20}
-                color="#94A3B8"
-              />
+              <MaterialCommunityIcons name="playlist-edit" size={20} color="#94A3B8" />
               <TextInput
                 style={styles.noteTextInput}
-                placeholder="e.g., Maggi at tapri, Printouts, Auto fare..."
+                placeholder="e.g., Maggi at tapri, Metro card, Printouts..."
                 placeholderTextColor="#94A3B8"
                 value={note}
                 onChangeText={setNote}
@@ -365,11 +407,25 @@ export default function AddExpenseScreen() {
           </View>
 
           {/* Safe Pocket Buffer Card */}
-          <View style={styles.bufferCard}>
+          <View
+            style={[
+              styles.bufferCard,
+              projection.isOverLimit && styles.bufferCardDanger,
+            ]}
+          >
             <View style={styles.bufferHeaderRow}>
               <View style={styles.bufferLeftHeader}>
-                <View style={styles.bufferIconCircle}>
-                  <MaterialCommunityIcons name="chart-timeline-variant" size={18} color="#FFFFFF" />
+                <View
+                  style={[
+                    styles.bufferIconCircle,
+                    projection.isOverLimit && styles.bufferIconCircleDanger,
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={projection.isOverLimit ? 'alert-circle-outline' : 'shield-check-outline'}
+                    size={18}
+                    color="#FFFFFF"
+                  />
                 </View>
                 <Text style={styles.bufferTitle}>Safe Pocket Buffer</Text>
               </View>
@@ -377,31 +433,38 @@ export default function AddExpenseScreen() {
               <View
                 style={[
                   styles.statusBadge,
-                  isOverBudget && styles.statusBadgeDanger,
+                  projection.isOverLimit && styles.statusBadgeDanger,
                 ]}
               >
                 <Text
                   style={[
                     styles.statusBadgeText,
-                    isOverBudget && styles.statusBadgeTextDanger,
+                    projection.isOverLimit && styles.statusBadgeTextDanger,
                   ]}
                 >
-                  {isOverBudget ? 'OVER LIMIT' : 'ON TRACK'}
+                  {projection.isOverLimit ? 'OVER LIMIT' : 'ON TRACK'}
                 </Text>
               </View>
             </View>
 
             <Text style={styles.bufferDescription}>
-              After this expense, you'll have{' '}
-              <Text
-                style={[
-                  styles.bufferRemainingHighlight,
-                  isOverBudget && styles.bufferRemainingDanger,
-                ]}
-              >
-                ₹{Math.max(0, remainingBudget)}
-              </Text>{' '}
-              left for today.
+              {projection.isOverLimit ? (
+                <>
+                  This expense exceeds today's safe limit by{' '}
+                  <Text style={styles.bufferRemainingDanger}>
+                    {currency}{projection.overAmount}
+                  </Text>
+                  . Try balancing out tomorrow!
+                </>
+              ) : (
+                <>
+                  After this expense, you'll have{' '}
+                  <Text style={styles.bufferRemainingHighlight}>
+                    {currency}{Math.max(0, projection.projectedRemaining)}
+                  </Text>{' '}
+                  left for today.
+                </>
+              )}
             </Text>
 
             {/* Split Progress Track */}
@@ -409,7 +472,8 @@ export default function AddExpenseScreen() {
               <View
                 style={[
                   styles.spentTrackSegment,
-                  { width: `${Math.min(100, Math.max(0, spentPercentage))}%` },
+                  { width: `${Math.min(100, projection.spentPercent)}%` },
+                  projection.isOverLimit && styles.spentTrackSegmentDanger,
                 ]}
               />
               <View style={styles.remainingTrackSegment} />
@@ -417,15 +481,17 @@ export default function AddExpenseScreen() {
 
             <View style={styles.bufferFooterRow}>
               <Text style={styles.bufferSpentFooter}>
-                Spent ₹{parsedAmount}
+                Spent today: {currency}{projection.projectedSpent} of {currency}{dailyBudget}
               </Text>
               <Text
                 style={[
                   styles.bufferRemainingFooter,
-                  isOverBudget && styles.bufferRemainingDanger,
+                  projection.isOverLimit && styles.bufferRemainingDanger,
                 ]}
               >
-                ₹{Math.max(0, remainingBudget)} remaining
+                {projection.isOverLimit
+                  ? `-${currency}${projection.overAmount}`
+                  : `${currency}${Math.max(0, projection.projectedRemaining)} remaining`}
               </Text>
             </View>
           </View>
@@ -447,7 +513,7 @@ export default function AddExpenseScreen() {
             <TouchableOpacity
               style={styles.splitBtn}
               activeOpacity={0.8}
-              onPress={handleSplitWithFriends}
+              onPress={() => setIsSplitModalVisible(true)}
             >
               <Text style={styles.splitBtnText}>Split</Text>
             </TouchableOpacity>
@@ -464,6 +530,80 @@ export default function AddExpenseScreen() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Bill Split with Friends Modal */}
+      <Modal
+        visible={isSplitModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsSplitModalVisible(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setIsSplitModalVisible(false)}>
+          <View style={styles.modalBackdrop}>
+            <TouchableWithoutFeedback>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                  <View style={styles.modalIconWrap}>
+                    <Ionicons name="people" size={20} color="#075246" />
+                  </View>
+                  <Text style={styles.modalTitle}>Split with Roomies</Text>
+                </View>
+
+                <Text style={styles.modalSubtitle}>
+                  Split total bill of {currency}{parsedAmount} equally with your friends.
+                </Text>
+
+                {/* People Stepper */}
+                <View style={styles.splitStepperRow}>
+                  <Text style={styles.stepperLabel}>Number of People:</Text>
+                  <View style={styles.stepperControls}>
+                    <TouchableOpacity
+                      style={styles.stepperBtn}
+                      onPress={() => setSplitCount(Math.max(2, splitCount - 1))}
+                    >
+                      <Feather name="minus" size={18} color="#0F172A" />
+                    </TouchableOpacity>
+                    <Text style={styles.stepperValue}>{splitCount}</Text>
+                    <TouchableOpacity
+                      style={styles.stepperBtn}
+                      onPress={() => setSplitCount(Math.min(10, splitCount + 1))}
+                    >
+                      <Feather name="plus" size={18} color="#0F172A" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Share Result Box */}
+                <View style={styles.splitResultBox}>
+                  <Text style={styles.splitResultLabel}>Your Share</Text>
+                  <Text style={styles.splitResultValue}>
+                    {currency}{calculatedShare}
+                  </Text>
+                  <Text style={styles.splitResultDetail}>
+                    ({currency}{parsedAmount} ÷ {splitCount} people)
+                  </Text>
+                </View>
+
+                {/* Action Buttons */}
+                <View style={styles.modalBtnRow}>
+                  <TouchableOpacity
+                    style={styles.modalCancelBtn}
+                    onPress={() => setIsSplitModalVisible(false)}
+                  >
+                    <Text style={styles.modalCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.modalApplyBtn}
+                    onPress={handleApplySplit}
+                  >
+                    <Text style={styles.modalApplyText}>Apply My Share</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -479,14 +619,14 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 8,
-    paddingBottom: 28,
+    paddingBottom: 32,
   },
   // Top Bar
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   budgetBadgeContainer: {
     flexDirection: 'row',
@@ -494,38 +634,53 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   backBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 2,
+    marginRight: 4,
   },
   walletIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     backgroundColor: '#E6F4FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  budgetSublabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#075246',
+    letterSpacing: 0.5,
+  },
   budgetTitle: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#334155',
+    fontWeight: '800',
+    color: '#0F172A',
   },
-  campusPassBadge: {
-    backgroundColor: '#EEF2FF',
+  todaySpentBadge: {
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: 14,
+    alignItems: 'flex-end',
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
   },
-  campusPassText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
+  todaySpentBadgeLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
   },
+  todaySpentBadgeValue: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+
   // Amount Card
   amountCard: {
     backgroundColor: '#FFFFFF',
@@ -548,16 +703,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    width: 86,
-    height: 86,
-    borderBottomLeftRadius: 86,
+    width: 90,
+    height: 90,
+    borderBottomLeftRadius: 90,
     backgroundColor: 'rgba(209, 250, 229, 0.45)',
   },
   amountPrompt: {
-    fontSize: 15,
-    fontWeight: '500',
+    fontSize: 14.5,
+    fontWeight: '600',
     color: '#475569',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   amountDisplayRow: {
     flexDirection: 'row',
@@ -571,42 +726,40 @@ const styles = StyleSheet.create({
     color: '#075246',
     marginRight: 6,
   },
-  amountNumber: {
-    fontSize: 46,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -1,
-  },
   amountTextInput: {
     fontSize: 46,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -1,
-    minWidth: 80,
+    minWidth: 120,
     textAlign: 'center',
+    padding: 0,
   },
   quickAddRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 8,
   },
   quickAddPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EEF2F6',
-    paddingHorizontal: 13,
+    paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 16,
   },
   quickAddAmount: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   quickAddLabel: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '500',
   },
+
   // Category Grid
   categorySection: {
     marginBottom: 16,
@@ -618,25 +771,26 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   categoryMainTitle: {
-    fontSize: 17.5,
+    fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
   },
   categorySubtitle: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 12.5,
+    fontWeight: '600',
     color: '#64748B',
   },
   gridContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 10,
+    justifyContent: 'space-between',
   },
   categoryCard: {
-    width: '48%',
+    width: '48.5%',
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
-    padding: 14,
+    padding: 13,
     borderWidth: 1,
     borderColor: '#F1F5F9',
     shadowColor: '#0F172A',
@@ -650,41 +804,81 @@ const styles = StyleSheet.create({
     borderColor: '#075246',
   },
   categoryIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: '#CCFBF1',
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   categoryIconBoxSelected: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   categoryTitle: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 3,
+    marginBottom: 2,
   },
   categoryTitleSelected: {
     color: '#FFFFFF',
   },
   categoryMeta: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: '#64748B',
     fontWeight: '500',
   },
   categoryMetaSelected: {
     color: '#A7F3D0',
   },
+
+  // Payment Mode
+  paymentModeSection: {
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 8,
+  },
+  paymentModeRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  paymentModePill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  paymentModePillSelected: {
+    backgroundColor: '#CCFBF1',
+    borderColor: '#075246',
+  },
+  paymentModeText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  paymentModeTextSelected: {
+    color: '#075246',
+    fontWeight: '700',
+  },
+
   // Note Section
   noteSection: {
     marginBottom: 16,
   },
   noteTitle: {
-    fontSize: 17.5,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     color: '#0F172A',
     marginBottom: 8,
   },
@@ -709,12 +903,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#0F172A',
   },
+
   // Buffer Card
   bufferCard: {
     backgroundColor: '#EEF2FF',
     borderRadius: 18,
     padding: 14,
     marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E0E7FF',
+  },
+  bufferCardDanger: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FEE2E2',
   },
   bufferHeaderRow: {
     flexDirection: 'row',
@@ -727,30 +928,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bufferIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: '#075246',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 9,
+    marginRight: 8,
+  },
+  bufferIconCircleDanger: {
+    backgroundColor: '#DC2626',
   },
   bufferTitle: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   statusBadge: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 10,
   },
   statusBadgeDanger: {
     backgroundColor: '#FEE2E2',
   },
   statusBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
     color: '#075246',
     letterSpacing: 0.5,
@@ -765,16 +969,18 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   bufferRemainingHighlight: {
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '800',
     color: '#075246',
   },
   bufferRemainingDanger: {
+    fontSize: 15,
+    fontWeight: '800',
     color: '#DC2626',
   },
   splitTrack: {
     height: 6,
-    backgroundColor: '#075246',
+    backgroundColor: '#E2E8F0',
     borderRadius: 3,
     flexDirection: 'row',
     overflow: 'hidden',
@@ -782,12 +988,15 @@ const styles = StyleSheet.create({
   },
   spentTrackSegment: {
     height: '100%',
-    backgroundColor: '#EA580C',
+    backgroundColor: '#075246',
+  },
+  spentTrackSegmentDanger: {
+    backgroundColor: '#DC2626',
   },
   remainingTrackSegment: {
     flex: 1,
     height: '100%',
-    backgroundColor: '#075246',
+    backgroundColor: 'transparent',
   },
   bufferFooterRow: {
     flexDirection: 'row',
@@ -795,15 +1004,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bufferSpentFooter: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: '#475569',
     fontWeight: '600',
   },
   bufferRemainingFooter: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: '#075246',
     fontWeight: '700',
   },
+
   // Sharing with Friends
   sharingCard: {
     backgroundColor: '#FFFFFF',
@@ -852,25 +1062,160 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#3B82F6',
   },
+
   // Save Expense Button
   saveExpenseBtn: {
     backgroundColor: '#075246',
     borderRadius: 16,
-    paddingVertical: 16,
+    paddingVertical: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     shadowColor: '#075246',
-    shadowOffset: { width: 0, height: 6 },
+    shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowRadius: 8,
+    elevation: 5,
   },
   saveExpenseBtnText: {
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.3,
+  },
+
+  // Modal Styles
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 15,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 6,
+  },
+  modalIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    marginBottom: 18,
+    lineHeight: 18,
+  },
+  splitStepperRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    borderRadius: 14,
+    marginBottom: 16,
+  },
+  stepperLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  stepperControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  stepperBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  stepperValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+    minWidth: 20,
+    textAlign: 'center',
+  },
+  splitResultBox: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+    borderRadius: 16,
+    padding: 14,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  splitResultLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#15803D',
+    marginBottom: 4,
+  },
+  splitResultValue: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#166534',
+    marginBottom: 2,
+  },
+  splitResultDetail: {
+    fontSize: 11.5,
+    color: '#15803D',
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 14,
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  modalApplyBtn: {
+    flex: 1.6,
+    paddingVertical: 13,
+    borderRadius: 14,
+    alignItems: 'center',
+    backgroundColor: '#075246',
+  },
+  modalApplyText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

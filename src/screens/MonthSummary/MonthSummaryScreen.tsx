@@ -1,4 +1,15 @@
-import React, { useState } from 'react';
+import {
+  calculateCategoryBreakdown,
+  calculateRecentDaysSummary,
+  CATEGORY_CONFIG,
+  CategorySummaryItem,
+  RecentDaySummary,
+} from '@/services/calculations/calculation';
+import { useAppSelector } from '@/store/hooks';
+import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -12,296 +23,235 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
-interface MonthData {
-  id: string;
-  label: string;
-  monthName: string;
+interface MonthOption {
+  id: string; // e.g. "2026-9"
+  label: string; // e.g. "Oct '26"
+  monthName: string; // e.g. "October 2026"
   year: number;
-  daysRemaining: number;
-  startingBudget: number;
-  totalSpent: number;
-  daysLogged: number;
-  dailySafeTarget: number;
-  pacingTitle: string;
-  pacingSubtitle: string;
-  categories: {
-    id: string;
-    title: string;
-    percentage: number;
-    amount: number;
-    icon: string;
-    iconFamily: 'Ionicons' | 'MaterialCommunityIcons';
-    iconColor: string;
-    iconBg: string;
-    barColor: string;
-  }[];
-  recentDays: {
-    id: string;
-    dayLabel: string;
-    subLabel?: string;
-    tagLabel?: string;
-    status: 'within_limit' | 'over_limit' | 'super_saver';
-    badgeText: string;
-    amount: number;
-    isOver: boolean;
-    items?: string[];
-  }[];
+  monthIndex: number; // 0-11
 }
 
-const MONTH_DATA_MAP: Record<string, MonthData> = {
-  oct26: {
-    id: 'oct26',
-    label: "Oct '26",
-    monthName: 'October 2026',
-    year: 2026,
-    daysRemaining: 13,
-    startingBudget: 8000,
-    totalSpent: 4200,
-    daysLogged: 17,
-    dailySafeTarget: 292,
-    pacingTitle: "You're pacing comfortably!",
-    pacingSubtitle: 'Spend under ₹300 today to earn weekend chai bonus',
-    categories: [
-      {
-        id: 'food',
-        title: 'Food & Mess',
-        percentage: 55,
-        amount: 2310,
-        icon: 'silverware-fork-knife',
-        iconFamily: 'MaterialCommunityIcons',
-        iconColor: '#EA580C',
-        iconBg: '#FFEDD5',
-        barColor: '#EA580C',
-      },
-      {
-        id: 'travel',
-        title: 'Travel & Metro',
-        percentage: 25,
-        amount: 1050,
-        icon: 'bus',
-        iconFamily: 'Ionicons',
-        iconColor: '#0D9488',
-        iconBg: '#CCFBF1',
-        barColor: '#075246',
-      },
-      {
-        id: 'recharge',
-        title: 'Recharge & Wi-Fi',
-        percentage: 12,
-        amount: 504,
-        icon: 'cellphone',
-        iconFamily: 'MaterialCommunityIcons',
-        iconColor: '#4338CA',
-        iconBg: '#E0E7FF',
-        barColor: '#475569',
-      },
-      {
-        id: 'other',
-        title: 'Stationery & Other',
-        percentage: 8,
-        amount: 336,
-        icon: 'ellipsis-horizontal',
-        iconFamily: 'Ionicons',
-        iconColor: '#64748B',
-        iconBg: '#F1F5F9',
-        barColor: '#94A3B8',
-      },
-    ],
-    recentDays: [
-      {
-        id: 'day1',
-        dayLabel: 'Today',
-        subLabel: 'Thu, 24 Oct',
-        status: 'within_limit',
-        badgeText: '✓ Within limit',
-        amount: 180,
-        isOver: false,
-        items: ['Tapri Chai & Bun Maska (₹60)', 'Metro Smartcard (₹120)'],
-      },
-      {
-        id: 'day2',
-        dayLabel: 'Yesterday',
-        subLabel: 'Wed, 23 Oct',
-        status: 'within_limit',
-        badgeText: '✓ Within limit',
-        amount: 260,
-        isOver: false,
-        items: ['Mess Lunch (₹120)', 'Snacks & Juice (₹140)'],
-      },
-      {
-        id: 'day3',
-        dayLabel: 'Tue, 22 Oct',
-        status: 'over_limit',
-        badgeText: '! Over limit',
-        amount: 410,
-        isOver: true,
-        items: ['College Canteen Meal (₹250)', 'Auto Fare (₹160)'],
-      },
-      {
-        id: 'day4',
-        dayLabel: 'Mon, 21 Oct',
-        status: 'super_saver',
-        badgeText: '☆ Super saver',
-        amount: 150,
-        isOver: false,
-        items: ['Hostel Mess (₹100)', 'Printout & Xerox (₹50)'],
-      },
-      {
-        id: 'day5',
-        dayLabel: 'Sun, 20 Oct',
-        status: 'within_limit',
-        badgeText: '✓ Within limit',
-        amount: 310,
-        isOver: false,
-        items: ['Sunday Biryani (₹230)', 'Evening Tea (₹80)'],
-      },
-      {
-        id: 'day6',
-        dayLabel: 'Sat, 19 Oct',
-        tagLabel: 'Weekend treat',
-        status: 'over_limit',
-        badgeText: '! Over limit',
-        amount: 490,
-        isOver: true,
-        items: ['Movie Snack & Combo (₹350)', 'Cab Share (₹140)'],
-      },
-      {
-        id: 'day7',
-        dayLabel: 'Fri, 18 Oct',
-        status: 'within_limit',
-        badgeText: '✓ Within limit',
-        amount: 190,
-        isOver: false,
-        items: ['Maggi Point (₹110)', 'Evening Chai (₹80)'],
-      },
-    ],
-  },
-  sep26: {
-    id: 'sep26',
-    label: "Sep '26",
-    monthName: 'September 2026',
-    year: 2026,
-    daysRemaining: 0,
-    startingBudget: 8000,
-    totalSpent: 7350,
-    daysLogged: 30,
-    dailySafeTarget: 0,
-    pacingTitle: 'Month Completed with Savings!',
-    pacingSubtitle: 'You saved ₹650 from your monthly budget',
-    categories: [
-      {
-        id: 'food',
-        title: 'Food & Mess',
-        percentage: 52,
-        amount: 3822,
-        icon: 'silverware-fork-knife',
-        iconFamily: 'MaterialCommunityIcons',
-        iconColor: '#EA580C',
-        iconBg: '#FFEDD5',
-        barColor: '#EA580C',
-      },
-      {
-        id: 'travel',
-        title: 'Travel & Metro',
-        percentage: 26,
-        amount: 1911,
-        icon: 'bus',
-        iconFamily: 'Ionicons',
-        iconColor: '#0D9488',
-        iconBg: '#CCFBF1',
-        barColor: '#075246',
-      },
-      {
-        id: 'recharge',
-        title: 'Recharge & Wi-Fi',
-        percentage: 14,
-        amount: 1029,
-        icon: 'cellphone',
-        iconFamily: 'MaterialCommunityIcons',
-        iconColor: '#4338CA',
-        iconBg: '#E0E7FF',
-        barColor: '#475569',
-      },
-      {
-        id: 'other',
-        title: 'Stationery & Other',
-        percentage: 8,
-        amount: 588,
-        icon: 'ellipsis-horizontal',
-        iconFamily: 'Ionicons',
-        iconColor: '#64748B',
-        iconBg: '#F1F5F9',
-        barColor: '#94A3B8',
-      },
-    ],
-    recentDays: [
-      {
-        id: 'sep_d1',
-        dayLabel: 'Wed, 30 Sep',
-        status: 'within_limit',
-        badgeText: '✓ Within limit',
-        amount: 190,
-        isOver: false,
-      },
-      {
-        id: 'sep_d2',
-        dayLabel: 'Tue, 29 Sep',
-        status: 'super_saver',
-        badgeText: '☆ Super saver',
-        amount: 140,
-        isOver: false,
-      },
-      {
-        id: 'sep_d3',
-        dayLabel: 'Mon, 28 Sep',
-        status: 'over_limit',
-        badgeText: '! Over limit',
-        amount: 420,
-        isOver: true,
-      },
-    ],
-  },
-};
-
 export default function MonthSummaryScreen() {
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>('oct26');
+  const budget = useAppSelector((state) => state.budget);
+  const transactions = useAppSelector((state) => state.expenses.transactions);
+
+  const { monthlyAllowance = 0, savingsTarget = 0, currency = '₹' } = budget;
+
+  // Generate available months (current month + 5 previous months)
+  const availableMonths: MonthOption[] = useMemo(() => {
+    const list: MonthOption[] = [];
+    const now = new Date();
+
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const year = d.getFullYear();
+      const monthIndex = d.getMonth();
+      const monthName = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const label = d.toLocaleDateString('en-US', { month: 'short' }) + " '" + year.toString().slice(-2);
+      list.push({
+        id: `${year}-${monthIndex}`,
+        label,
+        monthName,
+        year,
+        monthIndex,
+      });
+    }
+
+    return list;
+  }, []);
+
+  const [selectedMonthId, setSelectedMonthId] = useState<string>(
+    availableMonths[0]?.id || `${new Date().getFullYear()}-${new Date().getMonth()}`
+  );
   const [isMonthPickerVisible, setIsMonthPickerVisible] = useState<boolean>(false);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string | null>(null);
 
-  const currentMonthData = MONTH_DATA_MAP[selectedMonthKey] || MONTH_DATA_MAP.oct26;
+  // Selected month metadata
+  const selectedMonth = useMemo(() => {
+    return availableMonths.find((m) => m.id === selectedMonthId) || availableMonths[0];
+  }, [availableMonths, selectedMonthId]);
 
-  // Computed values
-  const kitnaBacha = currentMonthData.startingBudget - currentMonthData.totalSpent;
-  const usedPercentage = (
-    (currentMonthData.totalSpent / currentMonthData.startingBudget) *
-    100
-  ).toFixed(1);
+  // Current date context
+  const today = useMemo(() => new Date(), []);
+  const isCurrentMonth =
+    selectedMonth.year === today.getFullYear() && selectedMonth.monthIndex === today.getMonth();
+
+  // Days in selected month
+  const daysInMonth = useMemo(() => {
+    return new Date(selectedMonth.year, selectedMonth.monthIndex + 1, 0).getDate();
+  }, [selectedMonth]);
+
+  const daysRemaining = useMemo(() => {
+    if (isCurrentMonth) {
+      return Math.max(1, daysInMonth - today.getDate() + 1);
+    }
+    const isPast =
+      selectedMonth.year < today.getFullYear() ||
+      (selectedMonth.year === today.getFullYear() && selectedMonth.monthIndex < today.getMonth());
+    return isPast ? 0 : daysInMonth;
+  }, [isCurrentMonth, daysInMonth, today, selectedMonth]);
+
+  // Filter transactions for selected month
+  const monthTransactions = useMemo(() => {
+    return transactions.filter((item) => {
+      const d = new Date(item.date);
+      return d.getFullYear() === selectedMonth.year && d.getMonth() === selectedMonth.monthIndex;
+    });
+  }, [transactions, selectedMonth]);
+
+  // Budget and spend metrics
+  const startingBudget = Math.max(0, (monthlyAllowance || 0) - (savingsTarget || 0));
+  const totalSpent = useMemo(() => {
+    return monthTransactions.reduce((sum, item) => sum + (item.amount || 0), 0);
+  }, [monthTransactions]);
+
+  const kitnaBacha = Math.max(0, startingBudget - totalSpent);
+
+  const usedPercentageNum = startingBudget > 0 ? (totalSpent / startingBudget) * 100 : 0;
+  const usedPercentage = usedPercentageNum.toFixed(1);
+
+  // Count unique days logged
+  const daysLogged = useMemo(() => {
+    const dates = new Set(monthTransactions.map((item) => new Date(item.date).toDateString()));
+    return dates.size;
+  }, [monthTransactions]);
+
+  // Safe daily target
+  const dailySafeTarget = useMemo(() => {
+    if (isCurrentMonth) {
+      return daysRemaining > 0 && kitnaBacha > 0 ? Math.round(kitnaBacha / daysRemaining) : 0;
+    }
+    return 0;
+  }, [isCurrentMonth, daysRemaining, kitnaBacha]);
+
+  // Dynamic pacing insights
+  const pacingInfo = useMemo(() => {
+    if (startingBudget <= 0) {
+      return {
+        title: 'Budget not set yet',
+        subtitle: 'Configure your monthly allowance to track pacing accurately.',
+      };
+    }
+
+    if (!isCurrentMonth) {
+      if (totalSpent <= startingBudget) {
+        return {
+          title: 'Month Completed with Savings! 🎉',
+          subtitle: `You saved ${currency}${(startingBudget - totalSpent).toLocaleString()} from your monthly budget`,
+        };
+      }
+      return {
+        title: 'Month Finished Over Budget ⚠️',
+        subtitle: `Exceeded monthly budget by ${currency}${(totalSpent - startingBudget).toLocaleString()}`,
+      };
+    }
+
+    if (totalSpent > startingBudget) {
+      return {
+        title: 'Over monthly limit! ⚠️',
+        subtitle: `You have exceeded your monthly allowance by ${currency}${(totalSpent - startingBudget).toLocaleString()}`,
+      };
+    }
+
+    const expectedBurnRate = (today.getDate() / daysInMonth) * startingBudget;
+    if (totalSpent <= expectedBurnRate) {
+      return {
+        title: "You're pacing comfortably! 🎉",
+        subtitle: `Spend under ${currency}${dailySafeTarget} today to earn weekend chai bonus`,
+      };
+    }
+
+    return {
+      title: 'Burning faster than planned ⚡️',
+      subtitle: `Try keeping daily spending under ${currency}${dailySafeTarget} to stay on track`,
+    };
+  }, [startingBudget, isCurrentMonth, totalSpent, currency, today, daysInMonth, dailySafeTarget]);
+
+  // Category Breakdown
+  const categories: CategorySummaryItem[] = useMemo(() => {
+    return calculateCategoryBreakdown(monthTransactions);
+  }, [monthTransactions]);
+
+  // Last 7 Days Summary (anchored to today if current month, or end of selected month)
+  const referenceDateForDays = useMemo(() => {
+    if (isCurrentMonth) return today;
+    return new Date(selectedMonth.year, selectedMonth.monthIndex, daysInMonth);
+  }, [isCurrentMonth, today, selectedMonth, daysInMonth]);
+
+  const recentDays: RecentDaySummary[] = useMemo(() => {
+    const rawDays = calculateRecentDaysSummary(
+      transactions,
+      dailySafeTarget || 300,
+      referenceDateForDays,
+      7
+    );
+
+    // Apply category filter if active
+    if (!activeCategoryFilter) return rawDays;
+
+    return rawDays.map((day) => {
+      const dayTransactions = transactions.filter((item) => {
+        const itemCatConfig = CATEGORY_CONFIG[item.category];
+        return (
+          new Date(item.date).toDateString() === day.dateStr &&
+          itemCatConfig &&
+          itemCatConfig.id === activeCategoryFilter
+        );
+      });
+      const filteredAmount = dayTransactions.reduce((sum, item) => sum + (item.amount || 0), 0);
+      const isOver = dailySafeTarget > 0 && filteredAmount > dailySafeTarget;
+      return {
+        ...day,
+        amount: filteredAmount,
+        isOver,
+        items: dayTransactions.map((t) => `${t.title} (${currency}${t.amount})`),
+      };
+    });
+  }, [transactions, dailySafeTarget, referenceDateForDays, activeCategoryFilter, currency]);
 
   // Average per day calculation for 7 days
-  const avg7Days = Math.round(
-    currentMonthData.recentDays.reduce((acc, curr) => acc + curr.amount, 0) /
-      currentMonthData.recentDays.length
-  );
+  const avg7Days = useMemo(() => {
+    if (recentDays.length === 0) return 0;
+    const sum = recentDays.reduce((acc, curr) => acc + curr.amount, 0);
+    return Math.round(sum / recentDays.length);
+  }, [recentDays]);
 
+  // Export Month Sheet (CSV Share)
   const handleShareCSV = async () => {
     try {
+      const categoryRows = categories
+        .filter((c) => c.amount > 0)
+        .map((cat) => `${cat.title},${currency}${cat.amount},${cat.percentage}%`)
+        .join('\n');
+
+      const transactionsRows = monthTransactions
+        .map((t) => {
+          const dateStr = new Date(t.date).toLocaleDateString();
+          return `${dateStr},"${t.title.replace(/"/g, '""')}",${t.category},${t.paymentMode},${currency}${t.amount}`;
+        })
+        .join('\n');
+
       const csvContent =
+        `Month,${selectedMonth.monthName}\n` +
+        `Starting Budget,${currency}${startingBudget}\n` +
+        `Total Spent,${currency}${totalSpent}\n` +
+        `Kitna Bacha,${currency}${kitnaBacha}\n` +
+        `Safe Daily Target,${currency}${dailySafeTarget}/day\n\n` +
+        `--- Category Breakdown ---\n` +
         `Category,Amount,Percentage\n` +
-        currentMonthData.categories
-          .map((cat) => `${cat.title},₹${cat.amount},${cat.percentage}%`)
-          .join('\n') +
-        `\nTotal Spent,₹${currentMonthData.totalSpent}\nKitna Bacha,₹${kitnaBacha}`;
+        (categoryRows || 'No expenses logged') +
+        `\n\n--- Itemized Expenses ---\n` +
+        `Date,Item,Category,PaymentMode,Amount\n` +
+        (transactionsRows || 'No expenses logged');
 
       await Share.share({
-        title: `${currentMonthData.monthName} Expense Summary`,
-        message: `KitnaBacha Summary for ${currentMonthData.monthName}:\n` +
-          `• Total Spent: ₹${currentMonthData.totalSpent.toLocaleString()}\n` +
-          `• Kitna Bacha: ₹${kitnaBacha.toLocaleString()}\n` +
-          `• Safe daily budget: ₹${currentMonthData.dailySafeTarget}/day\n\n` +
+        title: `${selectedMonth.monthName} Expense Summary`,
+        message:
+          `KitnaBacha Summary for ${selectedMonth.monthName}:\n` +
+          `• Total Spent: ${currency}${totalSpent.toLocaleString()}\n` +
+          `• Kitna Bacha: ${currency}${kitnaBacha.toLocaleString()}\n` +
+          `• Safe daily budget: ${currency}${dailySafeTarget}/day\n\n` +
           csvContent,
       });
     } catch {
@@ -309,17 +259,17 @@ export default function MonthSummaryScreen() {
     }
   };
 
-  const handleDayPress = (day: MonthData['recentDays'][0]) => {
+  const handleDayPress = (day: RecentDaySummary) => {
     if (day.items && day.items.length > 0) {
       Alert.alert(
-        `${day.dayLabel} ${day.subLabel || ''} - ₹${day.amount}`,
+        `${day.dayLabel} (${day.subLabel}) • ${currency}${day.amount}`,
         day.items.join('\n'),
         [{ text: 'Close', style: 'cancel' }]
       );
     } else {
       Alert.alert(
-        `${day.dayLabel} ${day.subLabel || ''}`,
-        `Total spent on this day: ₹${day.amount} (${day.badgeText})`
+        `${day.dayLabel} (${day.subLabel})`,
+        `Total spent on this day: ${currency}${day.amount} (${day.badgeText})`
       );
     }
   };
@@ -335,12 +285,10 @@ export default function MonthSummaryScreen() {
           <View>
             <Text style={styles.headerTitle}>Month Summary</Text>
             <View style={styles.headerSubtitleRow}>
-              <Text style={styles.headerSubtitleMonth}>
-                {currentMonthData.monthName}{' '}
-              </Text>
+              <Text style={styles.headerSubtitleMonth}>{selectedMonth.monthName} </Text>
               <Text style={styles.headerSubtitleBullet}>• </Text>
               <Text style={styles.headerSubtitleDays}>
-                {currentMonthData.daysRemaining} days remaining
+                {isCurrentMonth ? `${daysRemaining} days remaining` : 'Completed month'}
               </Text>
             </View>
           </View>
@@ -352,7 +300,7 @@ export default function MonthSummaryScreen() {
             onPress={() => setIsMonthPickerVisible(true)}
           >
             <Ionicons name="calendar-outline" size={14} color="#0284C7" />
-            <Text style={styles.monthPillText}>{currentMonthData.label}</Text>
+            <Text style={styles.monthPillText}>{selectedMonth.label}</Text>
           </TouchableOpacity>
         </View>
 
@@ -363,7 +311,7 @@ export default function MonthSummaryScreen() {
             <View style={styles.budgetPill}>
               <Ionicons name="card-outline" size={14} color="#075246" />
               <Text style={styles.budgetText}>
-                Starting budget: ₹{currentMonthData.startingBudget.toLocaleString()}
+                Starting budget: {currency}{startingBudget.toLocaleString()}
               </Text>
             </View>
 
@@ -378,13 +326,11 @@ export default function MonthSummaryScreen() {
             <View style={styles.metricTile}>
               <Text style={styles.metricTileLabel}>Total Spent</Text>
               <Text style={styles.metricTileAmount}>
-                ₹{currentMonthData.totalSpent.toLocaleString()}
+                {currency}{totalSpent.toLocaleString()}
               </Text>
               <View style={styles.metricMetaRow}>
                 <Feather name="trending-up" size={13} color="#EA580C" />
-                <Text style={styles.metricMetaText}>
-                  {currentMonthData.daysLogged} days logged
-                </Text>
+                <Text style={styles.metricMetaText}>{daysLogged} days logged</Text>
               </View>
             </View>
 
@@ -392,12 +338,12 @@ export default function MonthSummaryScreen() {
             <View style={styles.metricTileTeal}>
               <Text style={styles.metricTileLabelTeal}>Kitna Bacha?</Text>
               <Text style={styles.metricTileAmountTeal}>
-                ₹{kitnaBacha.toLocaleString()}
+                {currency}{kitnaBacha.toLocaleString()}
               </Text>
               <View style={styles.metricMetaRow}>
                 <Ionicons name="time-outline" size={13} color="#075246" />
                 <Text style={styles.metricMetaTextTeal}>
-                  ₹{currentMonthData.dailySafeTarget} / day safe
+                  {currency}{dailySafeTarget} / day safe
                 </Text>
               </View>
             </View>
@@ -409,16 +355,19 @@ export default function MonthSummaryScreen() {
               style={[
                 styles.progressBarFill,
                 { width: `${Math.min(100, parseFloat(usedPercentage))}%` },
+                usedPercentageNum > 100 && styles.progressBarFillOver,
               ]}
             />
           </View>
 
           {/* Progress Bar Footer Labels */}
           <View style={styles.progressFooterRow}>
-            <Text style={styles.progressFooterLabel}>₹0</Text>
-            <Text style={styles.progressFooterMid}>Halfway mark crossed</Text>
+            <Text style={styles.progressFooterLabel}>{currency}0</Text>
+            <Text style={styles.progressFooterMid}>
+              {usedPercentageNum >= 50 ? 'Halfway mark crossed' : 'Under control'}
+            </Text>
             <Text style={styles.progressFooterLabel}>
-              ₹{currentMonthData.startingBudget.toLocaleString()}
+              {currency}{startingBudget.toLocaleString()}
             </Text>
           </View>
         </View>
@@ -426,34 +375,36 @@ export default function MonthSummaryScreen() {
         {/* Pacing Comfortable Banner */}
         <View style={styles.pacingBanner}>
           <View style={styles.piggyCircle}>
-            <MaterialCommunityIcons
-              name="piggy-bank-outline"
-              size={22}
-              color="#EA580C"
-            />
+            <MaterialCommunityIcons name="piggy-bank-outline" size={22} color="#EA580C" />
           </View>
           <View style={styles.pacingTextWrapper}>
-            <Text style={styles.pacingTitle}>{currentMonthData.pacingTitle}</Text>
-            <Text
-              style={styles.pacingSubtitle}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {currentMonthData.pacingSubtitle}
+            <Text style={styles.pacingTitle}>{pacingInfo.title}</Text>
+            <Text style={styles.pacingSubtitle} numberOfLines={1} ellipsizeMode="tail">
+              {pacingInfo.subtitle}
             </Text>
           </View>
         </View>
 
         {/* Category Breakdown Section */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Category Breakdown</Text>
+          <View style={styles.sectionHeaderLeft}>
+            <Text style={styles.sectionTitle}>Category Breakdown</Text>
+            {activeCategoryFilter && (
+              <TouchableOpacity
+                onPress={() => setActiveCategoryFilter(null)}
+                style={styles.clearFilterPill}
+              >
+                <Text style={styles.clearFilterText}>Reset Filter</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           <Text style={styles.sectionCount}>
-            {currentMonthData.categories.length} categories
+            {categories.filter((c) => c.amount > 0).length || categories.length} categories
           </Text>
         </View>
 
         <View style={styles.categoriesCard}>
-          {currentMonthData.categories.map((cat, index) => {
+          {categories.map((cat, index) => {
             const isSelected = activeCategoryFilter === cat.id;
             return (
               <TouchableOpacity
@@ -464,24 +415,15 @@ export default function MonthSummaryScreen() {
                   index > 0 && styles.categoryItemSeparator,
                   isSelected && styles.categoryRowSelected,
                 ]}
-                onPress={() =>
-                  setActiveCategoryFilter(isSelected ? null : cat.id)
-                }
+                onPress={() => setActiveCategoryFilter(isSelected ? null : cat.id)}
               >
                 <View style={styles.categoryTopRow}>
                   <View style={styles.categoryInfoLeft}>
-                    <View
-                      style={[
-                        styles.categoryIconWrap,
-                        { backgroundColor: cat.iconBg },
-                      ]}
-                    >
+                    <View style={[styles.categoryIconWrap, { backgroundColor: cat.iconBg }]}>
                       {cat.iconFamily === 'Ionicons' ? (
-                        <Ionicons
-                          name={cat.icon as any}
-                          size={18}
-                          color={cat.iconColor}
-                        />
+                        <Ionicons name={cat.icon as any} size={18} color={cat.iconColor} />
+                      ) : cat.iconFamily === 'Feather' ? (
+                        <Feather name={cat.icon as any} size={18} color={cat.iconColor} />
                       ) : (
                         <MaterialCommunityIcons
                           name={cat.icon as any}
@@ -490,13 +432,20 @@ export default function MonthSummaryScreen() {
                         />
                       )}
                     </View>
-                    <Text style={styles.categoryItemTitle}>{cat.title}</Text>
+                    <View>
+                      <Text style={styles.categoryItemTitle}>{cat.title}</Text>
+                      <Text style={styles.categoryItemCount}>
+                        {cat.itemCount > 0
+                          ? `${cat.itemCount} ${cat.itemCount === 1 ? 'item' : 'items'}`
+                          : 'No expenses'}
+                      </Text>
+                    </View>
                   </View>
 
                   <View style={styles.categoryInfoRight}>
                     <Text style={styles.categoryPercent}>{cat.percentage}%</Text>
                     <Text style={styles.categoryAmount}>
-                      ₹{cat.amount.toLocaleString()}
+                      {currency}{cat.amount.toLocaleString()}
                     </Text>
                   </View>
                 </View>
@@ -507,7 +456,7 @@ export default function MonthSummaryScreen() {
                     style={[
                       styles.categoryBarFill,
                       {
-                        width: `${cat.percentage}%`,
+                        width: `${Math.min(100, cat.percentage)}%`,
                         backgroundColor: cat.barColor,
                       },
                     ]}
@@ -520,19 +469,29 @@ export default function MonthSummaryScreen() {
 
         {/* Last 7 Days Section */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Last 7 Days</Text>
-          <Text style={styles.sectionAvgBadge}>AVG ₹{avg7Days}/DAY</Text>
+          <View>
+            <Text style={styles.sectionTitle}>
+              {isCurrentMonth ? 'Last 7 Days' : `End of ${selectedMonth.label}`}
+            </Text>
+            {activeCategoryFilter && (
+              <Text style={styles.filteredNotice}>
+                Filtered by {categories.find((c) => c.id === activeCategoryFilter)?.title}
+              </Text>
+            )}
+          </View>
+          <Text style={styles.sectionAvgBadge}>
+            AVG {currency}{avg7Days}/DAY
+          </Text>
         </View>
 
         <View style={styles.daysCard}>
-          {currentMonthData.recentDays.map((day, idx) => (
+          {recentDays.map((day, idx) => (
             <TouchableOpacity
               key={day.id}
               activeOpacity={0.7}
               style={[
                 styles.dayRow,
-                idx !== currentMonthData.recentDays.length - 1 &&
-                  styles.dayRowBorder,
+                idx !== recentDays.length - 1 && styles.dayRowBorder,
               ]}
               onPress={() => handleDayPress(day)}
             >
@@ -540,10 +499,7 @@ export default function MonthSummaryScreen() {
                 <View style={styles.dayTitleRow}>
                   <Text style={styles.dayPrimaryText}>{day.dayLabel}</Text>
                   {day.subLabel && (
-                    <Text style={styles.daySecondaryText}>
-                      {' '}
-                      • {day.subLabel}
-                    </Text>
+                    <Text style={styles.daySecondaryText}> • {day.subLabel}</Text>
                   )}
                   {day.tagLabel && (
                     <Text style={styles.dayTagText}> {day.tagLabel}</Text>
@@ -572,13 +528,8 @@ export default function MonthSummaryScreen() {
                 </View>
               </View>
 
-              <Text
-                style={[
-                  styles.dayAmount,
-                  day.isOver && styles.dayAmountOver,
-                ]}
-              >
-                ₹{day.amount}
+              <Text style={[styles.dayAmount, day.isOver && styles.dayAmountOver]}>
+                {currency}{day.amount}
               </Text>
             </TouchableOpacity>
           ))}
@@ -592,9 +543,7 @@ export default function MonthSummaryScreen() {
 
           <View style={styles.exportTextWrap}>
             <Text style={styles.exportTitle}>Export Month Sheet</Text>
-            <Text style={styles.exportSubtitle}>
-              CSV ready for hostel mess split
-            </Text>
+            <Text style={styles.exportSubtitle}>CSV ready for hostel mess split</Text>
           </View>
 
           <TouchableOpacity
@@ -619,32 +568,34 @@ export default function MonthSummaryScreen() {
             <TouchableWithoutFeedback>
               <View style={styles.modalContent}>
                 <Text style={styles.modalTitle}>Select Month</Text>
-                {Object.values(MONTH_DATA_MAP).map((m) => (
-                  <TouchableOpacity
-                    key={m.id}
-                    style={[
-                      styles.modalOption,
-                      selectedMonthKey === m.id && styles.modalOptionSelected,
-                    ]}
-                    onPress={() => {
-                      setSelectedMonthKey(m.id);
-                      setIsMonthPickerVisible(false);
-                    }}
-                  >
-                    <Text
+                {availableMonths.map((m) => {
+                  const isSelected = selectedMonthId === m.id;
+                  return (
+                    <TouchableOpacity
+                      key={m.id}
                       style={[
-                        styles.modalOptionText,
-                        selectedMonthKey === m.id &&
-                          styles.modalOptionTextSelected,
+                        styles.modalOption,
+                        isSelected && styles.modalOptionSelected,
                       ]}
+                      onPress={() => {
+                        setSelectedMonthId(m.id);
+                        setIsMonthPickerVisible(false);
+                      }}
                     >
-                      {m.monthName} ({m.label})
-                    </Text>
-                    {selectedMonthKey === m.id && (
-                      <Ionicons name="checkmark" size={18} color="#075246" />
-                    )}
-                  </TouchableOpacity>
-                ))}
+                      <Text
+                        style={[
+                          styles.modalOptionText,
+                          isSelected && styles.modalOptionTextSelected,
+                        ]}
+                      >
+                        {m.monthName} ({m.label})
+                      </Text>
+                      {isSelected && (
+                        <Ionicons name="checkmark" size={18} color="#075246" />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -719,9 +670,9 @@ const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
     marginBottom: 14,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.03,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 2,
   },
   badgeRow: {
@@ -734,93 +685,91 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#EEF2FF',
+    backgroundColor: '#F0FDF4',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 10,
+    borderRadius: 8,
   },
   budgetText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#075246',
   },
   usedBadge: {
-    backgroundColor: '#CCFBF1',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
   usedBadgeText: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     fontWeight: '800',
-    color: '#0F766E',
-    letterSpacing: 0.3,
+    color: '#B45309',
+    letterSpacing: 0.5,
   },
-  // Side-by-side metric tiles
   metricTilesRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
     marginBottom: 16,
   },
   metricTile: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-  },
-  metricTileTeal: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    backgroundColor: '#FFF7ED',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FFEDD5',
   },
   metricTileLabel: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 4,
-  },
-  metricTileLabelTeal: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#075246',
+    color: '#9A3412',
     marginBottom: 4,
   },
   metricTileAmount: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
     color: '#0F172A',
-    letterSpacing: -0.5,
-    marginBottom: 6,
-  },
-  metricTileAmountTeal: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#075246',
-    letterSpacing: -0.5,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   metricMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   metricMetaText: {
-    fontSize: 11.5,
-    color: '#64748B',
-    fontWeight: '500',
+    fontSize: 11,
+    color: '#EA580C',
+    fontWeight: '600',
+  },
+  metricTileTeal: {
+    flex: 1,
+    backgroundColor: '#F0FDF4',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+  },
+  metricTileLabelTeal: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#166534',
+    marginBottom: 4,
+  },
+  metricTileAmountTeal: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#075246',
+    marginBottom: 4,
   },
   metricMetaTextTeal: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#075246',
     fontWeight: '600',
   },
-  // Progress Bar
   progressBarTrack: {
-    height: 7,
-    backgroundColor: '#EEF2FF',
+    height: 8,
+    backgroundColor: '#F1F5F9',
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 8,
@@ -830,101 +779,138 @@ const styles = StyleSheet.create({
     backgroundColor: '#075246',
     borderRadius: 4,
   },
+  progressBarFillOver: {
+    backgroundColor: '#DC2626',
+  },
   progressFooterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   progressFooterLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#94A3B8',
   },
   progressFooterMid: {
     fontSize: 11.5,
-    fontWeight: '700',
-    color: '#075246',
+    fontWeight: '500',
+    color: '#64748B',
   },
+
   // Pacing Banner
   pacingBanner: {
-    backgroundColor: '#F5F3FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 18,
-    gap: 12,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    marginBottom: 16,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.02,
+    shadowRadius: 6,
+    elevation: 1,
   },
   piggyCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#FFEDD5',
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#FFF7ED',
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: 10,
   },
   pacingTextWrapper: {
     flex: 1,
   },
   pacingTitle: {
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
     marginBottom: 2,
   },
   pacingSubtitle: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: '#64748B',
   },
-  // Section Headers
+
+  // Sections
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
   },
+  sectionHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   sectionTitle: {
-    fontSize: 17.5,
+    fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
   },
+  clearFilterPill: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  clearFilterText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#075246',
+  },
+  filteredNotice: {
+    fontSize: 11,
+    color: '#075246',
+    fontWeight: '600',
+    marginTop: 1,
+  },
   sectionCount: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
   },
   sectionAvgBadge: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
     color: '#075246',
-    letterSpacing: 0.3,
+    backgroundColor: '#CCFBF1',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
-  // Categories Card
+
+  // Category Cards
   categoriesCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 20,
+    marginBottom: 18,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.02,
-    shadowRadius: 4,
+    shadowRadius: 6,
     elevation: 1,
   },
   categoryRowItem: {
     paddingVertical: 10,
+    borderRadius: 12,
+    paddingHorizontal: 6,
   },
   categoryItemSeparator: {
     borderTopWidth: 1,
     borderTopColor: '#F8FAFC',
   },
   categoryRowSelected: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    paddingHorizontal: 6,
+    backgroundColor: '#F0FDF4',
   },
   categoryTopRow: {
     flexDirection: 'row',
@@ -949,51 +935,55 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
   },
+  categoryItemCount: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontWeight: '500',
+  },
   categoryInfoRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    alignItems: 'flex-end',
   },
   categoryPercent: {
-    fontSize: 12.5,
+    fontSize: 11.5,
+    fontWeight: '600',
     color: '#64748B',
-    fontWeight: '500',
+    marginBottom: 2,
   },
   categoryAmount: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#0F172A',
   },
   categoryBarTrack: {
-    height: 6,
+    height: 5,
     backgroundColor: '#F1F5F9',
-    borderRadius: 3,
+    borderRadius: 2.5,
     overflow: 'hidden',
   },
   categoryBarFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 2.5,
   },
+
   // Days Card
   daysCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 18,
+    marginBottom: 16,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.02,
-    shadowRadius: 4,
+    shadowRadius: 6,
     elevation: 1,
   },
   dayRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   dayRowBorder: {
     borderBottomWidth: 1,
@@ -1012,12 +1002,12 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   daySecondaryText: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: '#64748B',
     fontWeight: '500',
   },
   dayTagText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     color: '#D97706',
   },
@@ -1037,7 +1027,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#CCFBF1',
   },
   dayBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
   },
   dayBadgeTextGreen: {
@@ -1050,13 +1040,14 @@ const styles = StyleSheet.create({
     color: '#0D9488',
   },
   dayAmount: {
-    fontSize: 16.5,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
   },
   dayAmountOver: {
     color: '#DC2626',
   },
+
   // Export Card
   exportCard: {
     backgroundColor: '#EEF2FF',
@@ -1103,6 +1094,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#075246',
   },
+
   // Modal
   modalOverlay: {
     flex: 1,
