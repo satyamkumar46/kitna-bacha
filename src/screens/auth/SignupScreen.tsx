@@ -1,10 +1,12 @@
 import { useAppNavigation } from '@/navigation';
-import { useAppDispatch } from '@/store/hooks';
+import { googleSignin, signUpWithEmail } from '@/services/authService';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setUserProfile } from '@/store/Slice/userSlice';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -24,6 +26,7 @@ export default function SignupScreen() {
 
   const navigation = useAppNavigation();
   const dispatch = useAppDispatch();
+  const isSetupCompleted = useAppSelector((state) => state.budget.isSetupCompleted);
   const { maxContentWidth } = useResponsive();
 
   const [email, setEmail] = useState<string>('');
@@ -31,62 +34,86 @@ export default function SignupScreen() {
   const [fullName, setFullName] = useState<string>('');
   const [collegeName, setCollegeName] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [googleLoading, setGoogleLoading] = useState<boolean>(false);
 
-  const handleSignUp = () => {
-
-    if (fullName === '' || email === '' || password === '') {
-      Alert.alert("Please Enter required Detail")
+  const handleSignUp = async () => {
+    if (!fullName.trim() || !email.trim() || !password) {
+      Alert.alert('Missing Details', 'Please enter your full name, email, and password.');
+      return;
     }
 
-    // Validate email using regex
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-    if (email != '') {
-
-      // check that email id contain @ and .
-
-      if (!emailRegex.test(email)) {
-        // console.log(Error);
-        Alert.alert("Please enter valid email");
-        return;
-      }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      return;
     }
 
-    // password 8 characters check
-
-    if (password != '') {
-
-      // check that password contain atleast one special charater
-      // check that password contain atleast one uppercase letter
-      // check that password contain atleast one number
-      // check that password contain atleast one lowercase letter
-
-      if (password.length < 8) {
-        Alert.alert("Please enter min 8 character");
-        return;
-      }
+    if (password.length < 8) {
+      Alert.alert('Weak Password', 'Password must be at least 8 characters long.');
+      return;
     }
 
-    dispatch(
-      setUserProfile({
-        fullName,
-        collegeName,
+    try {
+      setLoading(true);
+      const user = await signUpWithEmail({
         email,
-      })
-    );
+        password,
+        fullName,
+      });
 
-    navigation.navigate('Setup');
+      dispatch(
+        setUserProfile({
+          uid: user.uid,
+          fullName: fullName.trim(),
+          collegeName: collegeName.trim(),
+          email: user.email || email.trim(),
+          photoURL: user.photoURL || '',
+        })
+      );
 
-    // Simulate API call
-    setTimeout(() => {
-      navigation.navigate('Setup');
-      Alert.alert("Account created successfully");
-    }, 2000);
-  }
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Setup' }],
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unable to create account.';
+      Alert.alert('Sign Up Failed', message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    try {
+      setGoogleLoading(true);
+      const user = await googleSignin();
+      dispatch(
+        setUserProfile({
+          uid: user.uid,
+          fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+          collegeName: collegeName.trim(),
+          email: user.email || '',
+          photoURL: user.photoURL || '',
+        })
+      );
+      navigation.reset({
+        index: 0,
+        routes: [{ name: isSetupCompleted ? 'MainTabs' : 'Setup' }],
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Google Sign-In failed.';
+      if (!message.toLowerCase().includes('cancelled')) {
+        Alert.alert('Google Sign-In Failed', message);
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const toggleShowPassword = () => {
     setShowPassword(!showPassword);
-  }
+  };
 
 
   return (
@@ -210,11 +237,18 @@ export default function SignupScreen() {
         {/* Primary Action Button */}
         <TouchableOpacity
           activeOpacity={0.85}
-          style={styles.createAccountBtn}
+          style={[styles.createAccountBtn, (loading || googleLoading) && { opacity: 0.7 }]}
           onPress={handleSignUp}
+          disabled={loading || googleLoading}
         >
-          <Text style={styles.createAccountBtnText}>Create Account</Text>
-          <Feather name="arrow-right" size={ms(18)} color="#FFFFFF" style={styles.arrowIcon} />
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <>
+              <Text style={styles.createAccountBtnText}>Create Account</Text>
+              <Feather name="arrow-right" size={ms(18)} color="#FFFFFF" style={styles.arrowIcon} />
+            </>
+          )}
         </TouchableOpacity>
 
         {/* Divider */}
@@ -225,12 +259,23 @@ export default function SignupScreen() {
         </View>
 
         {/* Google Sign-In Button */}
-        <TouchableOpacity activeOpacity={0.85} style={styles.googleBtn}>
-          <Image
-            source={require('../../../assets/images/google.png')}
-            style={styles.googleIcon}
-          />
-          <Text style={styles.googleBtnText}>Continue with Google</Text>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]}
+          onPress={handleGoogleSignIn}
+          disabled={loading || googleLoading}
+        >
+          {googleLoading ? (
+            <ActivityIndicator color="#1F2937" />
+          ) : (
+            <>
+              <Image
+                source={require('../../../assets/images/google.png')}
+                style={styles.googleIcon}
+              />
+              <Text style={styles.googleBtnText}>Continue with Google</Text>
+            </>
+          )}
         </TouchableOpacity>
 
         {/* Footer */}

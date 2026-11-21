@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "1028755635778",
+    "project_id": "kitna-bacha-app",
+    "storage_bucket": "kitna-bacha-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1028755635778:android:688f4966f7e691610df7db",
+        "android_client_info": {
+          "package_name": "com.sksatyam.KitnaBacha"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1028755635778-uq0brtqok5ffmfmj4k5kqfojm0u522k4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sksatyam.KitnaBacha",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "1028755635778-kegeqba3od00bece9s35tofgt4650c70.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD0qtkHq9aZ0Z230lDQQcOQKIRcccW_ILQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1028755635778-7qpd7va8trllqb36piof439ouvm0fnsf.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1028755635778-t51d5abovn340m4i197nc3rmm7lida0f.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.sksatyam.KitnaBacha"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

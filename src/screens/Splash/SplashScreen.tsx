@@ -1,7 +1,11 @@
 import { useAppNavigation } from '@/navigation';
+import { subscribeToAuthChanges } from '@/services/authService';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { clearUser, setUserProfile } from '@/store/Slice/userSlice';
 import Feather from '@expo/vector-icons/Feather';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import type { User } from 'firebase/auth';
 import { useEffect, useRef, useState } from 'react';
 import {
     Animated,
@@ -25,8 +29,17 @@ import {
 
 export default function SplashScreen() {
     const navigation = useAppNavigation();
+    const dispatch = useAppDispatch();
+    const isSetupCompleted = useAppSelector((state) => state.budget.isSetupCompleted);
     const { isLandscape, isCompactHeight, maxContentWidth } = useResponsive();
     const isLandscapePhone = isLandscape && isCompactHeight;
+
+    const authResolvedRef = useRef(false);
+    const currentUserRef = useRef<User | null>(null);
+    const minDelayDoneRef = useRef(false);
+    const navigatedRef = useRef(false);
+    const isSetupCompletedRef = useRef(isSetupCompleted);
+    isSetupCompletedRef.current = isSetupCompleted;
 
     // Animation values
     const logoScale = useRef(new Animated.Value(0.8)).current;
@@ -110,17 +123,48 @@ export default function SplashScreen() {
             setStatusText('Calculated for today');
         }, 1300);
 
-        // 4. Smooth transition to Login
+        const tryNavigate = () => {
+            if (navigatedRef.current || !authResolvedRef.current || !minDelayDoneRef.current) {
+                return;
+            }
+            navigatedRef.current = true;
+            const user = currentUserRef.current;
+            if (user) {
+                dispatch(
+                    setUserProfile({
+                        uid: user.uid,
+                        fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+                        email: user.email || '',
+                        photoURL: user.photoURL || '',
+                    })
+                );
+                navigation.replace(isSetupCompletedRef.current ? 'MainTabs' : 'Setup');
+            } else {
+                dispatch(clearUser());
+                navigation.replace('Login');
+            }
+        };
+
+        const unsubscribeAuth = subscribeToAuthChanges((user) => {
+            currentUserRef.current = user;
+            authResolvedRef.current = true;
+            tryNavigate();
+        });
+
+        // 4. Smooth transition once splash finishes and auth state is resolved
         const navTimer = setTimeout(() => {
-            navigation.replace('Login');
+            minDelayDoneRef.current = true;
+            tryNavigate();
         }, 2800);
 
         return () => {
             pulseLoop.stop();
             clearTimeout(textTimer);
             clearTimeout(navTimer);
+            unsubscribeAuth();
         };
     }, [
+        dispatch,
         navigation,
         logoScale,
         logoOpacity,

@@ -1,11 +1,14 @@
 import { useAppNavigation } from '@/navigation';
+import { signOutUser } from '@/services/authService';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { addExpense, ExpenseCategory, ExpenseItem } from '@/store/Slice/expenseSlice';
+import { clearUser } from '@/store/Slice/userSlice';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -159,6 +162,29 @@ export default function HomeScreen() {
   };
 
 
+  const handleSignOut = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign Out',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await signOutUser();
+          } catch (error) {
+            console.warn('Sign out error:', error);
+          } finally {
+            dispatch(clearUser());
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'Login' }],
+            });
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.wrapper}>
@@ -173,6 +199,14 @@ export default function HomeScreen() {
               <Text style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Hey {firstName} 👋</Text>
               <Text style={styles.dateText}>{formattedDate}</Text>
             </View>
+            <TouchableOpacity
+              style={styles.logoutBtn}
+              onPress={handleSignOut}
+              activeOpacity={0.7}
+              accessibilityLabel="Sign out"
+            >
+              <Feather name="log-out" size={ms(18)} color="#475569" />
+            </TouchableOpacity>
           </View>
 
           {/* Today's Spend Card */}
@@ -491,6 +525,17 @@ const styles = StyleSheet.create({
   },
   headerTextWrap: {
     flex: 1,
+    paddingRight: ms(12),
+  },
+  logoutBtn: {
+    width: ms(40),
+    height: ms(40),
+    borderRadius: ms(20),
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   greeting: {
     fontSize: fs(24),

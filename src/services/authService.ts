@@ -1,0 +1,145 @@
+import {
+    GoogleSignin,
+    isCancelledResponse,
+    isErrorWithCode,
+    statusCodes,
+} from '@react-native-google-signin/google-signin';
+import {
+    createUserWithEmailAndPassword,
+    GoogleAuthProvider,
+    onAuthStateChanged,
+    sendPasswordResetEmail,
+    signInWithCredential,
+    signInWithEmailAndPassword,
+    signOut,
+    Unsubscribe,
+    updateProfile,
+    User,
+} from 'firebase/auth';
+import { Platform } from 'react-native';
+import { auth } from './firebase';
+
+export function getAuthErrorMessage(error: unknown): string {
+    const code = (error as { code?: string })?.code;
+    switch (code) {
+        case 'auth/invalid-email':
+            return 'Please enter a valid email address.';
+        case 'auth/user-disabled':
+            return 'This account has been disabled.';
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+            return 'Invalid email or password.';
+        case 'auth/email-already-in-use':
+            return 'An account with this email already exists.';
+        case 'auth/weak-password':
+            return 'Password should be at least 6 characters.';
+        case 'auth/too-many-requests':
+            return 'Too many attempts. Please try again later.';
+        case 'auth/network-request-failed':
+            return 'Network error. Please check your internet connection.';
+        case 'auth/operation-not-allowed':
+            return 'This sign-in method is not enabled in Firebase Console.';
+        default:
+            if (error instanceof Error && error.message) {
+                return error.message;
+            }
+            return 'Authentication failed. Please try again.';
+    }
+}
+
+export async function signUpWithEmail(params: {
+    email: string;
+    password: string;
+    fullName: string;
+}): Promise<User> {
+    try {
+        const credential = await createUserWithEmailAndPassword(
+            auth,
+            params.email.trim(),
+            params.password
+        );
+
+        const trimmedName = params.fullName.trim();
+        if (trimmedName) {
+            await updateProfile(credential.user, { displayName: trimmedName });
+        }
+
+        return credential.user;
+    } catch (error) {
+        throw new Error(getAuthErrorMessage(error));
+    }
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<User> {
+    try {
+        const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+        return credential.user;
+    } catch (error) {
+        throw new Error(getAuthErrorMessage(error));
+    }
+}
+
+export async function resetPassword(email: string): Promise<void> {
+    try {
+        await sendPasswordResetEmail(auth, email.trim());
+    } catch (error) {
+        throw new Error(getAuthErrorMessage(error));
+    }
+}
+
+export async function googleSignin(): Promise<User> {
+    try {
+        if (Platform.OS === 'android') {
+            await GoogleSignin.hasPlayServices({
+                showPlayServicesUpdateDialog: true,
+            });
+        }
+
+        const response = await GoogleSignin.signIn();
+
+        if (isCancelledResponse(response) || response.type !== 'success') {
+            throw new Error('Google Sign-In was cancelled.');
+        }
+
+        const idToken = response.data.idToken;
+        if (!idToken) {
+            throw new Error('Google ID token was not returned. Check your Web Client ID.');
+        }
+
+        const credential = GoogleAuthProvider.credential(idToken);
+        const userCredential = await signInWithCredential(auth, credential);
+
+        return userCredential.user;
+    } catch (error: unknown) {
+        if (isErrorWithCode(error)) {
+            if (error.code === statusCodes.SIGN_IN_CANCELLED) {
+                throw new Error('Google Sign-In was cancelled.');
+            }
+            if (error.code === statusCodes.IN_PROGRESS) {
+                throw new Error('Google Sign-In is already in progress.');
+            }
+            if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+                throw new Error('Google Play Services is not available on this device.');
+            }
+        }
+
+        throw new Error(getAuthErrorMessage(error));
+    }
+}
+
+export async function signOutUser(): Promise<void> {
+    try {
+        await signOut(auth);
+    } finally {
+        try {
+            await GoogleSignin.signOut();
+        } catch {
+            // Ignore if the user did not sign in with Google
+        }
+    }
+}
+
+export function subscribeToAuthChanges(callback: (user: User | null) => void): Unsubscribe {
+    return onAuthStateChanged(auth, callback);
+}

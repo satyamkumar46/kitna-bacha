@@ -1,7 +1,11 @@
 import { useAppNavigation } from '@/navigation';
+import { googleSignin, resetPassword, signInWithEmail } from '@/services/authService';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { setUserProfile } from '@/store/Slice/userSlice';
 import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -19,35 +23,90 @@ import { fs, MAX_CONTENT_WIDTH, ms, useResponsive } from '@/theme/responsive';
 
 export default function LoginScreen() {
   const navigation = useAppNavigation();
+  const dispatch = useAppDispatch();
+  const isSetupCompleted = useAppSelector((state) => state.budget.isSetupCompleted);
   const { maxContentWidth } = useResponsive();
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const [googleLoading, setGoogleLoading] = useState<boolean>(false);
   const [isShowPassword, setIsShowPassword] = useState<boolean>(false);
 
-  const handleLogin = () => {
+  const navigateAfterAuth = () => {
+    navigation.reset({
+      index: 0,
+      routes: [{ name: isSetupCompleted ? 'MainTabs' : 'Setup' }],
+    });
+  };
 
-    if (email === '' || password === '') {
-      Alert.alert('Error', 'Please enter email and password');
+  const handleLogin = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert('Missing Details', 'Please enter your email and password.');
       return;
     }
-    setLoading(true);
-    console.log("Email: ", email);
-    console.log("Password: ", password);
-    // Simulate API call
-    setTimeout(() => {
-      setLoading(false);
-      navigation.navigate('Home');
-    }, 2000);
 
+    try {
+      setLoading(true);
+      const user = await signInWithEmail(email, password);
+      dispatch(
+        setUserProfile({
+          uid: user.uid,
+          fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+          email: user.email || email.trim(),
+          photoURL: user.photoURL || '',
+        })
+      );
+      navigateAfterAuth();
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unable to log in.';
+      Alert.alert('Login Failed', message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    try {
+      setGoogleLoading(true);
+      const user = await googleSignin();
+      dispatch(
+        setUserProfile({
+          uid: user.uid,
+          fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+          email: user.email || '',
+          photoURL: user.photoURL || '',
+        })
+      );
+      navigateAfterAuth();
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Google Sign-In failed.';
+      if (!message.toLowerCase().includes('cancelled')) {
+        Alert.alert('Google Sign-In Failed', message);
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      Alert.alert('Enter Email', 'Please enter your email address first so we can send a reset link.');
+      return;
+    }
+
+    try {
+      await resetPassword(email);
+      Alert.alert('Reset Link Sent', `A password reset link has been sent to ${email.trim()}.`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not send reset email.';
+      Alert.alert('Reset Failed', message);
+    }
   };
 
   const toggleShowPassword = () => {
-
     setIsShowPassword(!isShowPassword);
-
-  }
+  };
 
 
   return (
@@ -119,7 +178,12 @@ export default function LoginScreen() {
           </View>
 
           {/* Forgot Password Link */}
-          <TouchableOpacity activeOpacity={0.7} style={styles.forgotPasswordContainer}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={styles.forgotPasswordContainer}
+            onPress={handleForgotPassword}
+            disabled={loading || googleLoading}
+          >
             <Text style={styles.forgotPasswordText}>Forgot password?</Text>
           </TouchableOpacity>
         </View>
@@ -127,10 +191,15 @@ export default function LoginScreen() {
         {/* Primary Action Button */}
         <TouchableOpacity
           activeOpacity={0.85}
-          style={styles.loginBtn}
+          style={[styles.loginBtn, (loading || googleLoading) && { opacity: 0.7 }]}
           onPress={handleLogin}
+          disabled={loading || googleLoading}
         >
-          <Text style={styles.loginBtnText}>Log in</Text>
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.loginBtnText}>Log in</Text>
+          )}
         </TouchableOpacity>
 
         {/* Divider */}
@@ -141,12 +210,23 @@ export default function LoginScreen() {
         </View>
 
         {/* Google Sign-In Button */}
-        <TouchableOpacity activeOpacity={0.85} style={styles.googleBtn}>
-          <Image
-            source={require('../../../assets/images/google.png')}
-            style={styles.googleIcon}
-          />
-          <Text style={styles.googleBtnText}>Continue with Google</Text>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]}
+          onPress={handleGoogleSignIn}
+          disabled={loading || googleLoading}
+        >
+          {googleLoading ? (
+            <ActivityIndicator color="#1F2937" />
+          ) : (
+            <>
+              <Image
+                source={require('../../../assets/images/google.png')}
+                style={styles.googleIcon}
+              />
+              <Text style={styles.googleBtnText}>Continue with Google</Text>
+            </>
+          )}
         </TouchableOpacity>
 
         {/* Footer */}
