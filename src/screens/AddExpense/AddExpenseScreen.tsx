@@ -21,6 +21,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
 
 type CategoryKey = 'food' | 'travel' | 'recharge' | 'shopping' | 'entertainment' | 'other';
 type PaymentMode = 'UPI' | 'Cash' | 'Card' | 'NetBanking';
@@ -109,6 +110,7 @@ const PAYMENT_MODES: { key: PaymentMode; label: string; icon: string }[] = [
 export default function AddExpenseScreen() {
   const navigation = useAppNavigation();
   const dispatch = useAppDispatch();
+  const { isLandscape, maxContentWidth } = useResponsive();
 
   // Redux Store Data
   const budget = useAppSelector((state) => state.budget);
@@ -206,22 +208,22 @@ export default function AddExpenseScreen() {
   const renderCategoryIcon = (option: CategoryOption, isSelected: boolean) => {
     const iconColor = isSelected ? '#FFFFFF' : option.iconColor;
     if (option.iconFamily === 'Ionicons') {
-      return <Ionicons name={option.iconName as any} size={22} color={iconColor} />;
+      return <Ionicons name={option.iconName as any} size={ms(22)} color={iconColor} />;
     }
     if (option.iconFamily === 'Feather') {
-      return <Feather name={option.iconName as any} size={20} color={iconColor} />;
+      return <Feather name={option.iconName as any} size={ms(20)} color={iconColor} />;
     }
-    return <MaterialCommunityIcons name={option.iconName as any} size={22} color={iconColor} />;
+    return <MaterialCommunityIcons name={option.iconName as any} size={ms(22)} color={iconColor} />;
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardContainer}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -234,23 +236,33 @@ export default function AddExpenseScreen() {
                   style={styles.backBtn}
                   activeOpacity={0.7}
                 >
-                  <Feather name="arrow-left" size={18} color="#0F172A" />
+                  <Feather name="arrow-left" size={ms(18)} color="#0F172A" />
                 </TouchableOpacity>
               )}
               <View style={styles.walletIconBox}>
-                <Ionicons name="wallet-outline" size={16} color="#075246" />
+                <Ionicons name="wallet-outline" size={ms(16)} color="#075246" />
               </View>
-              <View>
-                <Text style={styles.budgetSublabel}>TODAY'S TARGET</Text>
-                <Text style={styles.budgetTitle}>
+              <View style={styles.budgetTextWrap}>
+                <Text style={styles.budgetSublabel} numberOfLines={1}>TODAY'S TARGET</Text>
+                <Text
+                  style={styles.budgetTitle}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                >
                   Daily Limit: {currency}{dailyBudget}
                 </Text>
               </View>
             </View>
 
             <View style={styles.todaySpentBadge}>
-              <Text style={styles.todaySpentBadgeLabel}>Spent Today</Text>
-              <Text style={styles.todaySpentBadgeValue}>
+              <Text style={styles.todaySpentBadgeLabel} numberOfLines={1}>Spent Today</Text>
+              <Text
+                style={styles.todaySpentBadgeValue}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+              >
                 {currency}{monthStats.todaySpent}
               </Text>
             </View>
@@ -264,9 +276,12 @@ export default function AddExpenseScreen() {
 
             {/* Interactive Amount Row */}
             <View style={styles.amountDisplayRow}>
-              <Text style={styles.rupeeSymbol}>{currency}</Text>
+              <Text style={styles.rupeeSymbol} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}>
+                {currency}
+              </Text>
               <TextInput
                 style={styles.amountTextInput}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
                 value={amount}
                 onChangeText={setAmount}
                 keyboardType="decimal-pad"
@@ -321,7 +336,9 @@ export default function AddExpenseScreen() {
           <View style={styles.categorySection}>
             <View style={styles.categoryHeader}>
               <Text style={styles.categoryMainTitle}>Select Category</Text>
-              <Text style={styles.categorySubtitle}>{selectedCategoryObj.subtitle}</Text>
+              <Text style={styles.categorySubtitle} numberOfLines={1}>
+                {selectedCategoryObj.subtitle}
+              </Text>
             </View>
 
             {/* Grid Container */}
@@ -331,7 +348,11 @@ export default function AddExpenseScreen() {
                 return (
                   <TouchableOpacity
                     key={item.key}
-                    style={[styles.categoryCard, isSelected && styles.categoryCardSelected]}
+                    style={[
+                      styles.categoryCard,
+                      isLandscape && styles.categoryCardLandscape,
+                      isSelected && styles.categoryCardSelected,
+                    ]}
                     activeOpacity={0.8}
                     onPress={() => setSelectedCategoryKey(item.key)}
                   >
@@ -344,7 +365,10 @@ export default function AddExpenseScreen() {
                     >
                       {renderCategoryIcon(item, isSelected)}
                     </View>
-                    <Text style={[styles.categoryTitle, isSelected && styles.categoryTitleSelected]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.categoryTitle, isSelected && styles.categoryTitleSelected]}
+                    >
                       {item.label}
                     </Text>
                     <Text
@@ -374,10 +398,13 @@ export default function AddExpenseScreen() {
                   >
                     <Ionicons
                       name={mode.icon as any}
-                      size={15}
+                      size={ms(15)}
                       color={isSelected ? '#075246' : '#64748B'}
                     />
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
                       style={[
                         styles.paymentModeText,
                         isSelected && styles.paymentModeTextSelected,
@@ -395,7 +422,7 @@ export default function AddExpenseScreen() {
           <View style={styles.noteSection}>
             <Text style={styles.noteTitle}>Note (optional)</Text>
             <View style={styles.noteInputCard}>
-              <MaterialCommunityIcons name="playlist-edit" size={20} color="#94A3B8" />
+              <MaterialCommunityIcons name="playlist-edit" size={ms(20)} color="#94A3B8" />
               <TextInput
                 style={styles.noteTextInput}
                 placeholder="e.g., Maggi at tapri, Metro card, Printouts..."
@@ -423,11 +450,13 @@ export default function AddExpenseScreen() {
                 >
                   <MaterialCommunityIcons
                     name={projection.isOverLimit ? 'alert-circle-outline' : 'shield-check-outline'}
-                    size={18}
+                    size={ms(18)}
                     color="#FFFFFF"
                   />
                 </View>
-                <Text style={styles.bufferTitle}>Safe Pocket Buffer</Text>
+                <Text style={styles.bufferTitle} numberOfLines={1}>
+                  Safe Pocket Buffer
+                </Text>
               </View>
 
               <View
@@ -525,7 +554,7 @@ export default function AddExpenseScreen() {
             activeOpacity={0.85}
             onPress={handleSaveExpense}
           >
-            <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+            <Ionicons name="checkmark-circle-outline" size={ms(20)} color="#FFFFFF" />
             <Text style={styles.saveExpenseBtnText}>Save Expense</Text>
           </TouchableOpacity>
         </ScrollView>
@@ -542,11 +571,14 @@ export default function AddExpenseScreen() {
           <View style={styles.modalBackdrop}>
             <TouchableWithoutFeedback>
               <View style={styles.modalContent}>
+                <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
                 <View style={styles.modalHeader}>
                   <View style={styles.modalIconWrap}>
-                    <Ionicons name="people" size={20} color="#075246" />
+                    <Ionicons name="people" size={ms(20)} color="#075246" />
                   </View>
-                  <Text style={styles.modalTitle}>Split with Roomies</Text>
+                  <Text style={styles.modalTitle} numberOfLines={1}>
+                    Split with Roomies
+                  </Text>
                 </View>
 
                 <Text style={styles.modalSubtitle}>
@@ -561,14 +593,14 @@ export default function AddExpenseScreen() {
                       style={styles.stepperBtn}
                       onPress={() => setSplitCount(Math.max(2, splitCount - 1))}
                     >
-                      <Feather name="minus" size={18} color="#0F172A" />
+                      <Feather name="minus" size={ms(18)} color="#0F172A" />
                     </TouchableOpacity>
                     <Text style={styles.stepperValue}>{splitCount}</Text>
                     <TouchableOpacity
                       style={styles.stepperBtn}
                       onPress={() => setSplitCount(Math.min(10, splitCount + 1))}
                     >
-                      <Feather name="plus" size={18} color="#0F172A" />
+                      <Feather name="plus" size={ms(18)} color="#0F172A" />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -576,7 +608,13 @@ export default function AddExpenseScreen() {
                 {/* Share Result Box */}
                 <View style={styles.splitResultBox}>
                   <Text style={styles.splitResultLabel}>Your Share</Text>
-                  <Text style={styles.splitResultValue}>
+                  <Text
+                    style={styles.splitResultValue}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.6}
+                    maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                  >
                     {currency}{calculatedShare}
                   </Text>
                   <Text style={styles.splitResultDetail}>
@@ -599,6 +637,7 @@ export default function AddExpenseScreen() {
                     <Text style={styles.modalApplyText}>Apply My Share</Text>
                   </TouchableOpacity>
                 </View>
+                </ScrollView>
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -617,66 +656,75 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 32,
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: ms(18),
+    paddingTop: ms(8),
+    paddingBottom: ms(32),
   },
   // Top Bar
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: ms(16),
   },
   budgetBadgeContainer: {
     flexDirection: 'row',
+    flexShrink: 1,
     alignItems: 'center',
-    gap: 8,
+    gap: ms(8),
   },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: ms(34),
+    height: ms(34),
+    borderRadius: ms(17),
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 4,
+    marginRight: ms(4),
   },
   walletIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: ms(32),
+    height: ms(32),
+    borderRadius: ms(10),
     backgroundColor: '#E6F4FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  budgetTextWrap: {
+    flexShrink: 1,
+  },
   budgetSublabel: {
-    fontSize: 10,
+    fontSize: fs(10),
     fontWeight: '700',
     color: '#075246',
     letterSpacing: 0.5,
   },
   budgetTitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '800',
     color: '#0F172A',
   },
   todaySpentBadge: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
+    paddingHorizontal: ms(12),
+    paddingVertical: ms(6),
+    borderRadius: ms(14),
     alignItems: 'flex-end',
+    marginLeft: ms(8),
+    flexShrink: 0,
     borderWidth: 1,
     borderColor: '#F1F5F9',
   },
   todaySpentBadgeLabel: {
-    fontSize: 10,
+    fontSize: fs(10),
     fontWeight: '600',
     color: '#64748B',
   },
   todaySpentBadgeValue: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '800',
     color: '#0F172A',
   },
@@ -684,11 +732,11 @@ const styles = StyleSheet.create({
   // Amount Card
   amountCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    paddingVertical: 20,
-    paddingHorizontal: 18,
+    borderRadius: ms(22),
+    paddingVertical: ms(20),
+    paddingHorizontal: ms(18),
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: ms(16),
     borderWidth: 1,
     borderColor: '#F1F5F9',
     position: 'relative',
@@ -703,94 +751,96 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    width: 90,
-    height: 90,
-    borderBottomLeftRadius: 90,
+    width: ms(90),
+    height: ms(90),
+    borderBottomLeftRadius: ms(90),
     backgroundColor: 'rgba(209, 250, 229, 0.45)',
   },
   amountPrompt: {
-    fontSize: 14.5,
+    fontSize: fs(14.5),
     fontWeight: '600',
     color: '#475569',
-    marginBottom: 10,
+    marginBottom: ms(10),
   },
   amountDisplayRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: ms(16),
   },
   rupeeSymbol: {
-    fontSize: 34,
+    fontSize: fs(34),
     fontWeight: '800',
     color: '#075246',
-    marginRight: 6,
+    marginRight: ms(6),
   },
   amountTextInput: {
-    fontSize: 46,
+    fontSize: fs(46),
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -1,
-    minWidth: 120,
+    minWidth: ms(120),
     textAlign: 'center',
-    padding: 0,
+    padding: ms(0),
   },
   quickAddRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
+    gap: ms(8),
   },
   quickAddPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EEF2F6',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
+    paddingHorizontal: ms(12),
+    paddingVertical: ms(7),
+    borderRadius: ms(16),
   },
   quickAddAmount: {
-    fontSize: 12.5,
+    fontSize: fs(12.5),
     fontWeight: '700',
     color: '#0F172A',
   },
   quickAddLabel: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#64748B',
     fontWeight: '500',
   },
 
   // Category Grid
   categorySection: {
-    marginBottom: 16,
+    marginBottom: ms(16),
   },
   categoryHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: ms(10),
   },
   categoryMainTitle: {
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: '800',
     color: '#0F172A',
   },
   categorySubtitle: {
-    fontSize: 12.5,
+    flexShrink: 1,
+    marginLeft: ms(8),
+    fontSize: fs(12.5),
     fontWeight: '600',
     color: '#64748B',
   },
   gridContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: ms(10),
     justifyContent: 'space-between',
   },
   categoryCard: {
     width: '48.5%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 13,
+    borderRadius: ms(18),
+    padding: ms(13),
     borderWidth: 1,
     borderColor: '#F1F5F9',
     shadowColor: '#0F172A',
@@ -799,32 +849,35 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 1,
   },
+  categoryCardLandscape: {
+    width: '31.5%',
+  },
   categoryCardSelected: {
     backgroundColor: '#075246',
     borderColor: '#075246',
   },
   categoryIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
+    width: ms(40),
+    height: ms(40),
+    borderRadius: ms(13),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   categoryIconBoxSelected: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   categoryTitle: {
-    fontSize: 14.5,
+    fontSize: fs(14.5),
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 2,
+    marginBottom: ms(2),
   },
   categoryTitleSelected: {
     color: '#FFFFFF',
   },
   categoryMeta: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     color: '#64748B',
     fontWeight: '500',
   },
@@ -834,27 +887,30 @@ const styles = StyleSheet.create({
 
   // Payment Mode
   paymentModeSection: {
-    marginBottom: 16,
+    marginBottom: ms(16),
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   paymentModeRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: ms(6),
   },
   paymentModePill: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: ms(5),
     backgroundColor: '#FFFFFF',
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: ms(10),
+    paddingHorizontal: ms(10),
+    borderRadius: ms(12),
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -863,7 +919,7 @@ const styles = StyleSheet.create({
     borderColor: '#075246',
   },
   paymentModeText: {
-    fontSize: 12.5,
+    fontSize: fs(12.5),
     fontWeight: '600',
     color: '#64748B',
   },
@@ -874,24 +930,24 @@ const styles = StyleSheet.create({
 
   // Note Section
   noteSection: {
-    marginBottom: 16,
+    marginBottom: ms(16),
   },
   noteTitle: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   noteInputCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: ms(14),
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: ms(14),
+    paddingVertical: ms(12),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: ms(10),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.02,
@@ -900,16 +956,16 @@ const styles = StyleSheet.create({
   },
   noteTextInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#0F172A',
   },
 
   // Buffer Card
   bufferCard: {
     backgroundColor: '#EEF2FF',
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 14,
+    borderRadius: ms(18),
+    padding: ms(14),
+    marginBottom: ms(14),
     borderWidth: 1,
     borderColor: '#E0E7FF',
   },
@@ -921,40 +977,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   bufferLeftHeader: {
     flexDirection: 'row',
+    flexShrink: 1,
+    marginRight: ms(6),
     alignItems: 'center',
   },
   bufferIconCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: ms(30),
+    height: ms(30),
+    borderRadius: ms(15),
     backgroundColor: '#075246',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
+    marginRight: ms(8),
   },
   bufferIconCircleDanger: {
     backgroundColor: '#DC2626',
   },
   bufferTitle: {
-    fontSize: 14.5,
+    flexShrink: 1,
+    fontSize: fs(14.5),
     fontWeight: '700',
     color: '#0F172A',
   },
   statusBadge: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 10,
+    paddingHorizontal: ms(9),
+    paddingVertical: ms(3.5),
+    borderRadius: ms(10),
   },
   statusBadgeDanger: {
     backgroundColor: '#FEE2E2',
   },
   statusBadgeText: {
-    fontSize: 10.5,
+    fontSize: fs(10.5),
     fontWeight: '800',
     color: '#075246',
     letterSpacing: 0.5,
@@ -963,28 +1022,28 @@ const styles = StyleSheet.create({
     color: '#DC2626',
   },
   bufferDescription: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#475569',
-    lineHeight: 18,
-    marginBottom: 10,
+    lineHeight: ms(18),
+    marginBottom: ms(10),
   },
   bufferRemainingHighlight: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '800',
     color: '#075246',
   },
   bufferRemainingDanger: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '800',
     color: '#DC2626',
   },
   splitTrack: {
-    height: 6,
+    height: ms(6),
     backgroundColor: '#E2E8F0',
-    borderRadius: 3,
+    borderRadius: ms(3),
     flexDirection: 'row',
     overflow: 'hidden',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   spentTrackSegment: {
     height: '100%',
@@ -1000,16 +1059,18 @@ const styles = StyleSheet.create({
   },
   bufferFooterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: ms(8),
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   bufferSpentFooter: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     color: '#475569',
     fontWeight: '600',
   },
   bufferRemainingFooter: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     color: '#075246',
     fontWeight: '700',
   },
@@ -1017,13 +1078,13 @@ const styles = StyleSheet.create({
   // Sharing with Friends
   sharingCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 12,
+    borderRadius: ms(18),
+    padding: ms(12),
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 16,
+    marginBottom: ms(16),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.02,
@@ -1031,34 +1092,35 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   sharingThumbnail: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    marginRight: 10,
+    width: ms(48),
+    height: ms(48),
+    borderRadius: ms(10),
+    marginRight: ms(10),
   },
   sharingTextWrapper: {
     flex: 1,
-    paddingRight: 6,
+    paddingRight: ms(6),
   },
   sharingTitle: {
-    fontSize: 14,
+    flexShrink: 1,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 2,
+    marginBottom: ms(2),
   },
   sharingDesc: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     color: '#64748B',
-    lineHeight: 15,
+    lineHeight: ms(15),
   },
   splitBtn: {
     backgroundColor: '#EEF2FF',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingHorizontal: ms(14),
+    paddingVertical: ms(7),
+    borderRadius: ms(10),
   },
   splitBtnText: {
-    fontSize: 12.5,
+    fontSize: fs(12.5),
     fontWeight: '700',
     color: '#3B82F6',
   },
@@ -1066,12 +1128,12 @@ const styles = StyleSheet.create({
   // Save Expense Button
   saveExpenseBtn: {
     backgroundColor: '#075246',
-    borderRadius: 16,
-    paddingVertical: 15,
+    borderRadius: ms(16),
+    paddingVertical: ms(15),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: ms(8),
     shadowColor: '#075246',
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.25,
@@ -1079,7 +1141,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   saveExpenseBtnText: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.3,
@@ -1091,13 +1153,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: ms(20),
   },
   modalContent: {
     width: '100%',
+    maxWidth: ms(420),
+    maxHeight: '90%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 20,
+    borderRadius: ms(22),
+    padding: ms(20),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.15,
@@ -1107,51 +1171,54 @@ const styles = StyleSheet.create({
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 6,
+    gap: ms(10),
+    marginBottom: ms(6),
   },
   modalIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: ms(34),
+    height: ms(34),
+    borderRadius: ms(17),
     backgroundColor: '#CCFBF1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalTitle: {
-    fontSize: 18,
+    flexShrink: 1,
+    fontSize: fs(18),
     fontWeight: '800',
     color: '#0F172A',
   },
   modalSubtitle: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#64748B',
-    marginBottom: 18,
-    lineHeight: 18,
+    marginBottom: ms(18),
+    lineHeight: ms(18),
   },
   splitStepperRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    padding: 12,
-    borderRadius: 14,
-    marginBottom: 16,
+    padding: ms(12),
+    borderRadius: ms(14),
+    marginBottom: ms(16),
   },
   stepperLabel: {
-    fontSize: 14,
+    flexShrink: 1,
+    marginRight: ms(8),
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#334155',
   },
   stepperControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: ms(12),
   },
   stepperBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: ms(32),
+    height: ms(32),
+    borderRadius: ms(16),
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1159,62 +1226,62 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   stepperValue: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '800',
     color: '#0F172A',
-    minWidth: 20,
+    minWidth: ms(20),
     textAlign: 'center',
   },
   splitResultBox: {
     backgroundColor: '#F0FDF4',
     borderWidth: 1,
     borderColor: '#DCFCE7',
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: ms(16),
+    padding: ms(14),
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: ms(20),
   },
   splitResultLabel: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#15803D',
-    marginBottom: 4,
+    marginBottom: ms(4),
   },
   splitResultValue: {
-    fontSize: 32,
+    fontSize: fs(32),
     fontWeight: '800',
     color: '#166534',
-    marginBottom: 2,
+    marginBottom: ms(2),
   },
   splitResultDetail: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     color: '#15803D',
   },
   modalBtnRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: ms(10),
   },
   modalCancelBtn: {
     flex: 1,
-    paddingVertical: 13,
-    borderRadius: 14,
+    paddingVertical: ms(13),
+    borderRadius: ms(14),
     alignItems: 'center',
     backgroundColor: '#F1F5F9',
   },
   modalCancelText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#64748B',
   },
   modalApplyBtn: {
     flex: 1.6,
-    paddingVertical: 13,
-    borderRadius: 14,
+    paddingVertical: ms(13),
+    borderRadius: ms(14),
     alignItems: 'center',
     backgroundColor: '#075246',
   },
   modalApplyText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#FFFFFF',
   },

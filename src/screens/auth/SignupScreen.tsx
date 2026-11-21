@@ -7,6 +7,8 @@ import { useState } from 'react';
 import {
   Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,10 +18,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { fs, MAX_CONTENT_WIDTH, ms, useResponsive } from '@/theme/responsive';
+
 export default function SignupScreen() {
 
   const navigation = useAppNavigation();
   const dispatch = useAppDispatch();
+  const { maxContentWidth } = useResponsive();
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -86,8 +91,12 @@ export default function SignupScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -119,7 +128,7 @@ export default function SignupScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>FULL NAME</Text>
             <View style={styles.inputContainer}>
-              <Feather name="user" size={19} color="#0D5C4E" style={styles.inputIcon} />
+              <Feather name="user" size={ms(19)} color="#0D5C4E" style={styles.inputIcon} />
               <TextInput
                 placeholder="Enter your full name"
                 placeholderTextColor="#9CA3AF"
@@ -135,7 +144,7 @@ export default function SignupScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>EMAIL</Text>
             <View style={styles.inputContainer}>
-              <Feather name="mail" size={19} color="#0D5C4E" style={styles.inputIcon} />
+              <Feather name="mail" size={ms(19)} color="#0D5C4E" style={styles.inputIcon} />
               <TextInput
                 value={email}
                 onChangeText={setEmail}
@@ -152,7 +161,7 @@ export default function SignupScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>CREATE PASSWORD</Text>
             <View style={styles.inputContainer}>
-              <Feather name="lock" size={19} color="#0D5C4E" style={styles.inputIcon} />
+              <Feather name="lock" size={ms(19)} color="#0D5C4E" style={styles.inputIcon} />
               <TextInput
                 placeholder="Min. 8 characters"
                 placeholderTextColor="#9CA3AF"
@@ -162,7 +171,7 @@ export default function SignupScreen() {
                 secureTextEntry={!showPassword}
               />
               <TouchableOpacity activeOpacity={0.7} style={styles.eyeIconBtn} onPress={toggleShowPassword}>
-                <Feather name={showPassword ? "eye" : "eye-off"} size={20} color="#8D99AE" />
+                <Feather name={showPassword ? "eye" : "eye-off"} size={ms(20)} color="#8D99AE" />
               </TouchableOpacity>
             </View>
           </View>
@@ -176,7 +185,7 @@ export default function SignupScreen() {
             <View style={styles.inputContainer}>
               <MaterialCommunityIcons
                 name="school-outline"
-                size={21}
+                size={ms(21)}
                 color="#0D5C4E"
                 style={styles.inputIcon}
               />
@@ -205,7 +214,7 @@ export default function SignupScreen() {
           onPress={handleSignUp}
         >
           <Text style={styles.createAccountBtnText}>Create Account</Text>
-          <Feather name="arrow-right" size={18} color="#FFFFFF" style={styles.arrowIcon} />
+          <Feather name="arrow-right" size={ms(18)} color="#FFFFFF" style={styles.arrowIcon} />
         </TouchableOpacity>
 
         {/* Divider */}
@@ -235,6 +244,7 @@ export default function SignupScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -244,19 +254,26 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FAF9FE',
   },
+  keyboardAvoid: {
+    flex: 1,
+  },
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 36,
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: ms(24),
+    paddingTop: ms(16),
+    paddingBottom: ms(36),
   },
   headerSection: {
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: ms(8),
   },
   logoOuterGlow: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
+    width: ms(68),
+    height: ms(68),
+    borderRadius: ms(22),
     backgroundColor: '#EEF0FB',
     alignItems: 'center',
     justifyContent: 'center',
@@ -269,9 +286,9 @@ const styles = StyleSheet.create({
     borderColor: '#E2E6F5',
   },
   logoBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: ms(46),
+    height: ms(46),
+    borderRadius: ms(14),
     backgroundColor: '#0F5147',
     alignItems: 'center',
     justifyContent: 'center',
@@ -279,112 +296,114 @@ const styles = StyleSheet.create({
   },
   logoDot: {
     position: 'absolute',
-    top: 9,
-    right: 10,
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    top: ms(9),
+    right: ms(10),
+    width: ms(5),
+    height: ms(5),
+    borderRadius: ms(2.5),
     backgroundColor: '#E07A5F',
   },
   logoShapeTop: {
     position: 'absolute',
-    top: 13,
-    left: 12,
-    width: 14,
-    height: 2.5,
-    borderRadius: 1,
+    top: ms(13),
+    left: ms(12),
+    width: ms(14),
+    height: ms(2.5),
+    borderRadius: ms(1),
     backgroundColor: '#FFFFFF',
   },
   logoShapeStem: {
     position: 'absolute',
-    top: 13,
-    left: 12,
-    width: 2.5,
-    height: 21,
-    borderRadius: 1,
+    top: ms(13),
+    left: ms(12),
+    width: ms(2.5),
+    height: ms(21),
+    borderRadius: ms(1),
     backgroundColor: '#FFFFFF',
   },
   logoShapeLoop: {
     position: 'absolute',
-    top: 20,
-    left: 12,
-    width: 14,
-    height: 14,
-    borderWidth: 2.5,
+    top: ms(20),
+    left: ms(12),
+    width: ms(14),
+    height: ms(14),
+    borderWidth: ms(2.5),
     borderColor: '#FFFFFF',
-    borderRadius: 4,
+    borderRadius: ms(4),
   },
   logoShapeBar: {
     position: 'absolute',
-    top: 23,
-    left: 12,
-    width: 9,
-    height: 2.5,
-    borderRadius: 1,
+    top: ms(23),
+    left: ms(12),
+    width: ms(9),
+    height: ms(2.5),
+    borderRadius: ms(1),
     backgroundColor: '#FFFFFF',
   },
   appTitle: {
-    fontSize: 26,
+    fontSize: fs(26),
     fontWeight: '800',
     color: '#131B2E',
-    marginTop: 18,
+    marginTop: ms(18),
     letterSpacing: -0.3,
   },
   appSubtitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '500',
     color: '#4B5563',
-    marginTop: 6,
+    marginTop: ms(6),
   },
   titleSection: {
-    marginTop: 26,
-    marginBottom: 20,
+    marginTop: ms(26),
+    marginBottom: ms(20),
     alignItems: 'center',
   },
   heading: {
-    fontSize: 23,
+    fontSize: fs(23),
     fontWeight: '800',
     color: '#111827',
     letterSpacing: -0.4,
   },
   subheading: {
-    fontSize: 13.5,
+    fontSize: fs(13.5),
     fontWeight: '400',
     color: '#4B5563',
-    marginTop: 5,
+    marginTop: ms(5),
   },
   formSection: {
-    marginBottom: 4,
+    marginBottom: ms(4),
   },
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: ms(16),
   },
   labelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   label: {
-    fontSize: 11.5,
+    flexShrink: 1,
+    fontSize: fs(11.5),
     fontWeight: '700',
     color: '#374151',
     letterSpacing: 0.5,
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   optionalText: {
-    fontSize: 12,
+    marginLeft: ms(8),
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#6B7280',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    height: 54,
-    paddingHorizontal: 16,
+    borderRadius: ms(16),
+    height: ms(54),
+    paddingHorizontal: ms(16),
     borderWidth: 1,
     borderColor: '#EEF0F5',
     shadowColor: '#101828',
@@ -394,27 +413,27 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   inputIcon: {
-    marginRight: 10,
+    marginRight: ms(10),
   },
   textInput: {
     flex: 1,
-    fontSize: 14.5,
+    fontSize: fs(14.5),
     fontWeight: '500',
     color: '#111827',
     paddingVertical: 0,
   },
   eyeIconBtn: {
-    padding: 4,
-    marginLeft: 6,
+    padding: ms(4),
+    marginLeft: ms(6),
   },
   termsText: {
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: fs(12),
+    lineHeight: fs(18),
     fontWeight: '400',
     color: '#6B7280',
     textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 20,
+    marginTop: ms(8),
+    marginBottom: ms(20),
   },
   termsLink: {
     color: '#0D5C4E',
@@ -422,8 +441,8 @@ const styles = StyleSheet.create({
   },
   createAccountBtn: {
     backgroundColor: '#0D5C4E',
-    height: 52,
-    borderRadius: 16,
+    height: ms(52),
+    borderRadius: ms(16),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -435,16 +454,16 @@ const styles = StyleSheet.create({
   },
   createAccountBtnText: {
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: fs(15.5),
     fontWeight: '700',
   },
   arrowIcon: {
-    marginLeft: 8,
+    marginLeft: ms(8),
   },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 22,
+    marginVertical: ms(22),
   },
   dividerLine: {
     flex: 1,
@@ -452,16 +471,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5E7EB',
   },
   dividerText: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     fontWeight: '700',
     color: '#9CA3AF',
-    marginHorizontal: 14,
+    marginHorizontal: ms(14),
     letterSpacing: 0.5,
   },
   googleBtn: {
     backgroundColor: '#FFFFFF',
-    height: 52,
-    borderRadius: 16,
+    height: ms(52),
+    borderRadius: ms(16),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -474,30 +493,32 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   googleIcon: {
-    width: 20,
-    height: 20,
+    width: ms(20),
+    height: ms(20),
     resizeMode: 'contain',
-    marginRight: 10,
+    marginRight: ms(10),
   },
   googleBtnText: {
+    flexShrink: 1,
     color: '#1F2937',
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '700',
   },
   footerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 32,
-    marginBottom: 12,
+    marginTop: ms(32),
+    marginBottom: ms(12),
   },
   footerText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '500',
     color: '#4B5563',
   },
   loginLink: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#0D5C4E',
   },

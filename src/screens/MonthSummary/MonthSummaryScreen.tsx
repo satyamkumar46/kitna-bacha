@@ -14,7 +14,6 @@ import {
   Alert,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   Share,
   StyleSheet,
@@ -23,6 +22,8 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
 
 interface MonthOption {
   id: string; // e.g. "2026-9"
@@ -33,6 +34,7 @@ interface MonthOption {
 }
 
 export default function MonthSummaryScreen() {
+  const { maxContentWidth } = useResponsive();
   const budget = useAppSelector((state) => state.budget);
   const transactions = useAppSelector((state) => state.expenses.transactions);
 
@@ -275,15 +277,17 @@ export default function MonthSummaryScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header Row */}
         <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.headerTitle}>Month Summary</Text>
+          <View style={styles.headerLeft}>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              Month Summary
+            </Text>
             <View style={styles.headerSubtitleRow}>
               <Text style={styles.headerSubtitleMonth}>{selectedMonth.monthName} </Text>
               <Text style={styles.headerSubtitleBullet}>• </Text>
@@ -299,8 +303,10 @@ export default function MonthSummaryScreen() {
             activeOpacity={0.75}
             onPress={() => setIsMonthPickerVisible(true)}
           >
-            <Ionicons name="calendar-outline" size={14} color="#0284C7" />
-            <Text style={styles.monthPillText}>{selectedMonth.label}</Text>
+            <Ionicons name="calendar-outline" size={ms(14)} color="#0284C7" />
+            <Text style={styles.monthPillText} numberOfLines={1}>
+              {selectedMonth.label}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -309,14 +315,19 @@ export default function MonthSummaryScreen() {
           {/* Top Badges */}
           <View style={styles.badgeRow}>
             <View style={styles.budgetPill}>
-              <Ionicons name="card-outline" size={14} color="#075246" />
-              <Text style={styles.budgetText}>
+              <Ionicons name="card-outline" size={ms(14)} color="#075246" />
+              <Text
+                style={styles.budgetText}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 Starting budget: {currency}{startingBudget.toLocaleString()}
               </Text>
             </View>
 
             <View style={styles.usedBadge}>
-              <Text style={styles.usedBadgeText}>{usedPercentage}% USED</Text>
+              <Text style={styles.usedBadgeText} numberOfLines={1}>{usedPercentage}% USED</Text>
             </View>
           </View>
 
@@ -325,24 +336,36 @@ export default function MonthSummaryScreen() {
             {/* Total Spent */}
             <View style={styles.metricTile}>
               <Text style={styles.metricTileLabel}>Total Spent</Text>
-              <Text style={styles.metricTileAmount}>
+              <Text
+                style={styles.metricTileAmount}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+              >
                 {currency}{totalSpent.toLocaleString()}
               </Text>
               <View style={styles.metricMetaRow}>
-                <Feather name="trending-up" size={13} color="#EA580C" />
-                <Text style={styles.metricMetaText}>{daysLogged} days logged</Text>
+                <Feather name="trending-up" size={ms(13)} color="#EA580C" />
+                <Text style={styles.metricMetaText} numberOfLines={1}>{daysLogged} days logged</Text>
               </View>
             </View>
 
             {/* Kitna Bacha? */}
             <View style={styles.metricTileTeal}>
               <Text style={styles.metricTileLabelTeal}>Kitna Bacha?</Text>
-              <Text style={styles.metricTileAmountTeal}>
+              <Text
+                style={styles.metricTileAmountTeal}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+              >
                 {currency}{kitnaBacha.toLocaleString()}
               </Text>
               <View style={styles.metricMetaRow}>
-                <Ionicons name="time-outline" size={13} color="#075246" />
-                <Text style={styles.metricMetaTextTeal}>
+                <Ionicons name="time-outline" size={ms(13)} color="#075246" />
+                <Text style={styles.metricMetaTextTeal} numberOfLines={1}>
                   {currency}{dailySafeTarget} / day safe
                 </Text>
               </View>
@@ -363,10 +386,10 @@ export default function MonthSummaryScreen() {
           {/* Progress Bar Footer Labels */}
           <View style={styles.progressFooterRow}>
             <Text style={styles.progressFooterLabel}>{currency}0</Text>
-            <Text style={styles.progressFooterMid}>
+            <Text style={styles.progressFooterMid} numberOfLines={1}>
               {usedPercentageNum >= 50 ? 'Halfway mark crossed' : 'Under control'}
             </Text>
-            <Text style={styles.progressFooterLabel}>
+            <Text style={styles.progressFooterLabel} numberOfLines={1}>
               {currency}{startingBudget.toLocaleString()}
             </Text>
           </View>
@@ -375,7 +398,7 @@ export default function MonthSummaryScreen() {
         {/* Pacing Comfortable Banner */}
         <View style={styles.pacingBanner}>
           <View style={styles.piggyCircle}>
-            <MaterialCommunityIcons name="piggy-bank-outline" size={22} color="#EA580C" />
+            <MaterialCommunityIcons name="piggy-bank-outline" size={ms(22)} color="#EA580C" />
           </View>
           <View style={styles.pacingTextWrapper}>
             <Text style={styles.pacingTitle}>{pacingInfo.title}</Text>
@@ -388,7 +411,9 @@ export default function MonthSummaryScreen() {
         {/* Category Breakdown Section */}
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionHeaderLeft}>
-            <Text style={styles.sectionTitle}>Category Breakdown</Text>
+            <Text style={styles.sectionTitle} numberOfLines={1}>
+              Category Breakdown
+            </Text>
             {activeCategoryFilter && (
               <TouchableOpacity
                 onPress={() => setActiveCategoryFilter(null)}
@@ -398,7 +423,7 @@ export default function MonthSummaryScreen() {
               </TouchableOpacity>
             )}
           </View>
-          <Text style={styles.sectionCount}>
+          <Text style={styles.sectionCount} numberOfLines={1}>
             {categories.filter((c) => c.amount > 0).length || categories.length} categories
           </Text>
         </View>
@@ -421,20 +446,22 @@ export default function MonthSummaryScreen() {
                   <View style={styles.categoryInfoLeft}>
                     <View style={[styles.categoryIconWrap, { backgroundColor: cat.iconBg }]}>
                       {cat.iconFamily === 'Ionicons' ? (
-                        <Ionicons name={cat.icon as any} size={18} color={cat.iconColor} />
+                        <Ionicons name={cat.icon as any} size={ms(18)} color={cat.iconColor} />
                       ) : cat.iconFamily === 'Feather' ? (
-                        <Feather name={cat.icon as any} size={18} color={cat.iconColor} />
+                        <Feather name={cat.icon as any} size={ms(18)} color={cat.iconColor} />
                       ) : (
                         <MaterialCommunityIcons
                           name={cat.icon as any}
-                          size={18}
+                          size={ms(18)}
                           color={cat.iconColor}
                         />
                       )}
                     </View>
-                    <View>
-                      <Text style={styles.categoryItemTitle}>{cat.title}</Text>
-                      <Text style={styles.categoryItemCount}>
+                    <View style={styles.categoryTextWrap}>
+                      <Text style={styles.categoryItemTitle} numberOfLines={1}>
+                        {cat.title}
+                      </Text>
+                      <Text style={styles.categoryItemCount} numberOfLines={1}>
                         {cat.itemCount > 0
                           ? `${cat.itemCount} ${cat.itemCount === 1 ? 'item' : 'items'}`
                           : 'No expenses'}
@@ -444,7 +471,11 @@ export default function MonthSummaryScreen() {
 
                   <View style={styles.categoryInfoRight}>
                     <Text style={styles.categoryPercent}>{cat.percentage}%</Text>
-                    <Text style={styles.categoryAmount}>
+                    <Text
+                      style={styles.categoryAmount}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                    >
                       {currency}{cat.amount.toLocaleString()}
                     </Text>
                   </View>
@@ -469,17 +500,17 @@ export default function MonthSummaryScreen() {
 
         {/* Last 7 Days Section */}
         <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={styles.sectionTitle}>
+          <View style={styles.sectionHeaderLeftCol}>
+            <Text style={styles.sectionTitle} numberOfLines={1}>
               {isCurrentMonth ? 'Last 7 Days' : `End of ${selectedMonth.label}`}
             </Text>
             {activeCategoryFilter && (
-              <Text style={styles.filteredNotice}>
+              <Text style={styles.filteredNotice} numberOfLines={1}>
                 Filtered by {categories.find((c) => c.id === activeCategoryFilter)?.title}
               </Text>
             )}
           </View>
-          <Text style={styles.sectionAvgBadge}>
+          <Text style={styles.sectionAvgBadge} numberOfLines={1}>
             AVG {currency}{avg7Days}/DAY
           </Text>
         </View>
@@ -528,7 +559,11 @@ export default function MonthSummaryScreen() {
                 </View>
               </View>
 
-              <Text style={[styles.dayAmount, day.isOver && styles.dayAmountOver]}>
+              <Text
+                style={[styles.dayAmount, day.isOver && styles.dayAmountOver]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+              >
                 {currency}{day.amount}
               </Text>
             </TouchableOpacity>
@@ -538,7 +573,7 @@ export default function MonthSummaryScreen() {
         {/* Export Month Sheet Bottom Card */}
         <View style={styles.exportCard}>
           <View style={styles.exportIconCircle}>
-            <Feather name="download" size={18} color="#075246" />
+            <Feather name="download" size={ms(18)} color="#075246" />
           </View>
 
           <View style={styles.exportTextWrap}>
@@ -551,7 +586,9 @@ export default function MonthSummaryScreen() {
             activeOpacity={0.8}
             onPress={handleShareCSV}
           >
-            <Text style={styles.shareBtnText}>Share</Text>
+            <Text style={styles.shareBtnText} numberOfLines={1}>
+              Share
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -568,6 +605,7 @@ export default function MonthSummaryScreen() {
             <TouchableWithoutFeedback>
               <View style={styles.modalContent}>
                 <Text style={styles.modalTitle}>Select Month</Text>
+                <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
                 {availableMonths.map((m) => {
                   const isSelected = selectedMonthId === m.id;
                   return (
@@ -591,11 +629,12 @@ export default function MonthSummaryScreen() {
                         {m.monthName} ({m.label})
                       </Text>
                       {isSelected && (
-                        <Ionicons name="checkmark" size={18} color="#075246" />
+                        <Ionicons name="checkmark" size={ms(18)} color="#075246" />
                       )}
                     </TouchableOpacity>
                   );
                 })}
+                </ScrollView>
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -611,64 +650,74 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF9FE',
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'android' ? 14 : 10,
-    paddingBottom: 40,
+    paddingHorizontal: ms(18),
+    paddingTop: ms(Platform.OS === 'android' ? 14 : 10),
+    paddingBottom: ms(40),
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center',
   },
   // Header
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 16,
+    marginBottom: ms(16),
+    gap: ms(10),
+  },
+  headerLeft: {
+    flex: 1,
+    flexShrink: 1,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.5,
-    marginBottom: 3,
+    marginBottom: ms(3),
   },
   headerSubtitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
   },
   headerSubtitleMonth: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#64748B',
     fontWeight: '500',
   },
   headerSubtitleBullet: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#94A3B8',
   },
   headerSubtitleDays: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#D97706',
     fontWeight: '700',
   },
   monthPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: ms(5),
     backgroundColor: '#EEF2FF',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: ms(12),
+    paddingVertical: ms(6),
+    borderRadius: ms(12),
+    flexShrink: 0,
   },
   monthPillText: {
-    fontSize: 12.5,
+    fontSize: fs(12.5),
     fontWeight: '700',
     color: '#0284C7',
   },
   // Main Progress Card
   monthProgressCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 16,
+    borderRadius: ms(22),
+    padding: ms(16),
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 14,
+    marginBottom: ms(14),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.03,
@@ -679,105 +728,111 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: ms(14),
+    gap: ms(8),
   },
   budgetPill: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: ms(6),
     backgroundColor: '#F0FDF4',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    paddingHorizontal: ms(10),
+    paddingVertical: ms(5),
+    borderRadius: ms(8),
   },
   budgetText: {
-    fontSize: 12,
+    flexShrink: 1,
+    fontSize: fs(12),
     fontWeight: '700',
     color: '#075246',
   },
   usedBadge: {
+    flexShrink: 0,
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: ms(8),
+    paddingVertical: ms(4),
+    borderRadius: ms(6),
   },
   usedBadgeText: {
-    fontSize: 10.5,
+    fontSize: fs(10.5),
     fontWeight: '800',
     color: '#B45309',
     letterSpacing: 0.5,
   },
   metricTilesRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
+    gap: ms(12),
+    marginBottom: ms(16),
   },
   metricTile: {
     flex: 1,
     backgroundColor: '#FFF7ED',
-    padding: 12,
-    borderRadius: 14,
+    padding: ms(12),
+    borderRadius: ms(14),
     borderWidth: 1,
     borderColor: '#FFEDD5',
   },
   metricTileLabel: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#9A3412',
-    marginBottom: 4,
+    marginBottom: ms(4),
   },
   metricTileAmount: {
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: '800',
     color: '#0F172A',
-    marginBottom: 4,
+    marginBottom: ms(4),
   },
   metricMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: ms(4),
   },
   metricMetaText: {
-    fontSize: 11,
+    flexShrink: 1,
+    fontSize: fs(11),
     color: '#EA580C',
     fontWeight: '600',
   },
   metricTileTeal: {
     flex: 1,
     backgroundColor: '#F0FDF4',
-    padding: 12,
-    borderRadius: 14,
+    padding: ms(12),
+    borderRadius: ms(14),
     borderWidth: 1,
     borderColor: '#DCFCE7',
   },
   metricTileLabelTeal: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#166534',
-    marginBottom: 4,
+    marginBottom: ms(4),
   },
   metricTileAmountTeal: {
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: '800',
     color: '#075246',
-    marginBottom: 4,
+    marginBottom: ms(4),
   },
   metricMetaTextTeal: {
-    fontSize: 11,
+    flexShrink: 1,
+    fontSize: fs(11),
     color: '#075246',
     fontWeight: '600',
   },
   progressBarTrack: {
-    height: 8,
+    height: ms(8),
     backgroundColor: '#F1F5F9',
-    borderRadius: 4,
+    borderRadius: ms(4),
     overflow: 'hidden',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   progressBarFill: {
     height: '100%',
     backgroundColor: '#075246',
-    borderRadius: 4,
+    borderRadius: ms(4),
   },
   progressBarFillOver: {
     backgroundColor: '#DC2626',
@@ -786,14 +841,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: ms(6),
   },
   progressFooterLabel: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     fontWeight: '600',
     color: '#94A3B8',
   },
   progressFooterMid: {
-    fontSize: 11.5,
+    flexShrink: 1,
+    textAlign: 'center',
+    fontSize: fs(11.5),
     fontWeight: '500',
     color: '#64748B',
   },
@@ -801,13 +859,13 @@ const styles = StyleSheet.create({
   // Pacing Banner
   pacingBanner: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: ms(16),
+    padding: ms(12),
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 16,
+    marginBottom: ms(16),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.02,
@@ -815,25 +873,25 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   piggyCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: ms(40),
+    height: ms(40),
+    borderRadius: ms(12),
     backgroundColor: '#FFF7ED',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: ms(10),
   },
   pacingTextWrapper: {
     flex: 1,
   },
   pacingTitle: {
-    fontSize: 13.5,
+    fontSize: fs(13.5),
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 2,
+    marginBottom: ms(2),
   },
   pacingSubtitle: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     color: '#64748B',
   },
 
@@ -842,58 +900,66 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: ms(10),
+    gap: ms(8),
+  },
+  sectionHeaderLeftCol: {
+    flexShrink: 1,
   },
   sectionHeaderLeft: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: ms(8),
   },
   sectionTitle: {
-    fontSize: 17,
+    flexShrink: 1,
+    fontSize: fs(17),
     fontWeight: '800',
     color: '#0F172A',
   },
   clearFilterPill: {
+    flexShrink: 0,
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: ms(8),
+    paddingVertical: ms(3),
+    borderRadius: ms(6),
   },
   clearFilterText: {
-    fontSize: 10.5,
+    fontSize: fs(10.5),
     fontWeight: '700',
     color: '#075246',
   },
   filteredNotice: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#075246',
     fontWeight: '600',
-    marginTop: 1,
+    marginTop: ms(1),
   },
   sectionCount: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#64748B',
   },
   sectionAvgBadge: {
-    fontSize: 11,
+    flexShrink: 0,
+    fontSize: fs(11),
     fontWeight: '800',
     color: '#075246',
     backgroundColor: '#CCFBF1',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: ms(8),
+    paddingVertical: ms(3),
+    borderRadius: ms(6),
   },
 
   // Category Cards
   categoriesCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: ms(20),
+    padding: ms(14),
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 18,
+    marginBottom: ms(18),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.02,
@@ -901,9 +967,9 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   categoryRowItem: {
-    paddingVertical: 10,
-    borderRadius: 12,
-    paddingHorizontal: 6,
+    paddingVertical: ms(10),
+    borderRadius: ms(12),
+    paddingHorizontal: ms(6),
   },
   categoryItemSeparator: {
     borderTopWidth: 1,
@@ -916,63 +982,68 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: ms(8),
   },
   categoryInfoLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: ms(10),
   },
   categoryIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: ms(34),
+    height: ms(34),
+    borderRadius: ms(10),
     alignItems: 'center',
     justifyContent: 'center',
   },
+  categoryTextWrap: {
+    flex: 1,
+  },
   categoryItemTitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#0F172A',
   },
   categoryItemCount: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#94A3B8',
     fontWeight: '500',
   },
   categoryInfoRight: {
+    marginLeft: ms(8),
     alignItems: 'flex-end',
   },
   categoryPercent: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     fontWeight: '600',
     color: '#64748B',
-    marginBottom: 2,
+    marginBottom: ms(2),
   },
   categoryAmount: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '800',
     color: '#0F172A',
   },
   categoryBarTrack: {
-    height: 5,
+    height: ms(5),
     backgroundColor: '#F1F5F9',
-    borderRadius: 2.5,
+    borderRadius: ms(2.5),
     overflow: 'hidden',
   },
   categoryBarFill: {
     height: '100%',
-    borderRadius: 2.5,
+    borderRadius: ms(2.5),
   },
 
   // Days Card
   daysCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: ms(20),
+    padding: ms(14),
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    marginBottom: 16,
+    marginBottom: ms(16),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.02,
@@ -983,39 +1054,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 11,
+    paddingVertical: ms(11),
   },
   dayRowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: '#F8FAFC',
   },
   dayLeftCol: {
-    gap: 4,
+    flex: 1,
+    gap: ms(4),
   },
   dayTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
   },
   dayPrimaryText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#0F172A',
   },
   daySecondaryText: {
-    fontSize: 12.5,
+    fontSize: fs(12.5),
     color: '#64748B',
     fontWeight: '500',
   },
   dayTagText: {
-    fontSize: 11,
+    fontSize: fs(11),
     fontWeight: '700',
     color: '#D97706',
   },
   dayBadge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: ms(8),
+    paddingVertical: ms(3),
+    borderRadius: ms(6),
   },
   dayBadgeGreen: {
     backgroundColor: '#D1FAE5',
@@ -1027,7 +1100,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#CCFBF1',
   },
   dayBadgeText: {
-    fontSize: 10.5,
+    fontSize: fs(10.5),
     fontWeight: '700',
   },
   dayBadgeTextGreen: {
@@ -1040,7 +1113,9 @@ const styles = StyleSheet.create({
     color: '#0D9488',
   },
   dayAmount: {
-    fontSize: 16,
+    marginLeft: ms(10),
+    flexShrink: 0,
+    fontSize: fs(16),
     fontWeight: '800',
     color: '#0F172A',
   },
@@ -1051,16 +1126,16 @@ const styles = StyleSheet.create({
   // Export Card
   exportCard: {
     backgroundColor: '#EEF2FF',
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: ms(18),
+    padding: ms(14),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: ms(12),
   },
   exportIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: ms(38),
+    height: ms(38),
+    borderRadius: ms(12),
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1069,20 +1144,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   exportTitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 2,
+    marginBottom: ms(2),
   },
   exportSubtitle: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     color: '#64748B',
   },
   shareBtn: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 14,
+    paddingHorizontal: ms(16),
+    paddingVertical: ms(8),
+    borderRadius: ms(14),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -1090,7 +1165,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   shareBtnText: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#075246',
   },
@@ -1101,13 +1176,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: ms(24),
   },
   modalContent: {
     width: '100%',
+    maxWidth: 440,
+    maxHeight: '85%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: ms(20),
+    padding: ms(20),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
@@ -1115,26 +1192,26 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '800',
     color: '#0F172A',
-    marginBottom: 14,
+    marginBottom: ms(14),
   },
   modalOption: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: ms(14),
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
   modalOptionSelected: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 8,
-    paddingHorizontal: 8,
+    borderRadius: ms(8),
+    paddingHorizontal: ms(8),
   },
   modalOptionText: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '600',
     color: '#334155',
   },

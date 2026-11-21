@@ -38,6 +38,10 @@ yarn-error.*
 
 example
 
+.env
+
+.claude
+
 # generated native folders
 /ios
 /android
