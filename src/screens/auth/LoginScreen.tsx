@@ -1,5 +1,5 @@
 import { useAppNavigation } from '@/navigation';
-import { googleSignin, resetPassword, signInWithEmail } from '@/services/authService';
+import { googleSignin, signInWithEmail } from '@/services/authService';
 import { hydrateUserSession } from '@/store';
 import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
@@ -82,20 +82,20 @@ export default function LoginScreen() {
     }
   };
 
-  const handleForgotPassword = async () => {
-    if (!email.trim()) {
-      Alert.alert('Enter Email', 'Please enter your email address first so we can send a reset link.');
-      return;
-    }
+  // const handleForgotPassword = async () => {
+  //   if (!email.trim()) {
+  //     Alert.alert('Enter Email', 'Please enter your email address first so we can send a reset link.');
+  //     return;
+  //   }
 
-    try {
-      await resetPassword(email);
-      Alert.alert('Reset Link Sent', `A password reset link has been sent to ${email.trim()}.`);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Could not send reset email.';
-      Alert.alert('Reset Failed', message);
-    }
-  };
+  //   try {
+  //     await resetPassword(email);
+  //     Alert.alert('Reset Link Sent', `A password reset link has been sent to ${email.trim()}.`);
+  //   } catch (error: unknown) {
+  //     const message = error instanceof Error ? error.message : 'Could not send reset email.';
+  //     Alert.alert('Reset Failed', message);
+  //   }
+  // };
 
   const toggleShowPassword = () => {
     setIsShowPassword(!isShowPassword);
@@ -108,131 +108,131 @@ export default function LoginScreen() {
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* App Logo & Header */}
-        <View style={styles.headerSection}>
-          <View style={styles.logoBadge}>
-            <View style={styles.logoDot} />
-            <View style={styles.logoShapeTop} />
-            <View style={styles.logoShapeStem} />
-            <View style={styles.logoShapeLoop} />
-            <View style={styles.logoShapeBar} />
-          </View>
-
-          <Text style={styles.appTitle}>Kitna Bacha</Text>
-          <Text style={styles.appSubtitle}>Know how much you can spend today</Text>
-        </View>
-
-        {/* Section Heading */}
-        <View style={styles.titleSection}>
-          <Text style={styles.heading}>Welcome back</Text>
-        </View>
-
-        {/* Form Fields */}
-        <View style={styles.formSection}>
-          {/* Email */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>EMAIL</Text>
-            <View style={styles.inputContainer}>
-              <Feather name="mail" size={ms(19)} color="#6B7280" style={styles.inputIcon} />
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="Enter your email address"
-                placeholderTextColor="#9CA3AF"
-                style={styles.textInput}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* App Logo & Header */}
+          <View style={styles.headerSection}>
+            <View style={styles.logoBadge}>
+              <View style={styles.logoDot} />
+              <View style={styles.logoShapeTop} />
+              <View style={styles.logoShapeStem} />
+              <View style={styles.logoShapeLoop} />
+              <View style={styles.logoShapeBar} />
             </View>
+
+            <Text style={styles.appTitle}>Kitna Bacha</Text>
+            <Text style={styles.appSubtitle}>Know how much you can spend today</Text>
           </View>
 
-          {/* Password */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>PASSWORD</Text>
-            <View style={styles.inputContainer}>
-              <Feather name="lock" size={ms(19)} color="#6B7280" style={styles.inputIcon} />
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Enter your password"
-                placeholderTextColor="#9CA3AF"
-                style={styles.textInput}
-                secureTextEntry={!isShowPassword}
-              />
-              <TouchableOpacity activeOpacity={0.7} style={styles.eyeIconBtn} onPress={toggleShowPassword}>
-                <Feather name={isShowPassword ? "eye" : "eye-off"} size={ms(20)} color="#6B7280" />
-              </TouchableOpacity>
+          {/* Section Heading */}
+          <View style={styles.titleSection}>
+            <Text style={styles.heading}>Welcome back</Text>
+          </View>
+
+          {/* Form Fields */}
+          <View style={styles.formSection}>
+            {/* Email */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>EMAIL</Text>
+              <View style={styles.inputContainer}>
+                <Feather name="mail" size={ms(19)} color="#6B7280" style={styles.inputIcon} />
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Enter your email address"
+                  placeholderTextColor="#9CA3AF"
+                  style={styles.textInput}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
             </View>
+
+            {/* Password */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>PASSWORD</Text>
+              <View style={styles.inputContainer}>
+                <Feather name="lock" size={ms(19)} color="#6B7280" style={styles.inputIcon} />
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Enter your password"
+                  placeholderTextColor="#9CA3AF"
+                  style={styles.textInput}
+                  secureTextEntry={!isShowPassword}
+                />
+                <TouchableOpacity activeOpacity={0.7} style={styles.eyeIconBtn} onPress={toggleShowPassword}>
+                  <Feather name={isShowPassword ? "eye" : "eye-off"} size={ms(20)} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Forgot Password Link */}
+            {/* <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.forgotPasswordContainer}
+              onPress={handleForgotPassword}
+              disabled={loading || googleLoading}
+            >
+              <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+            </TouchableOpacity> */}
           </View>
 
-          {/* Forgot Password Link */}
+          {/* Primary Action Button */}
           <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.forgotPasswordContainer}
-            onPress={handleForgotPassword}
+            activeOpacity={0.85}
+            style={[styles.loginBtn, (loading || googleLoading) && { opacity: 0.7 }]}
+            onPress={handleLogin}
             disabled={loading || googleLoading}
           >
-            <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.loginBtnText}>Log in</Text>
+            )}
           </TouchableOpacity>
-        </View>
 
-        {/* Primary Action Button */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[styles.loginBtn, (loading || googleLoading) && { opacity: 0.7 }]}
-          onPress={handleLogin}
-          disabled={loading || googleLoading}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.loginBtnText}>Log in</Text>
-          )}
-        </TouchableOpacity>
+          {/* Divider */}
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>OR</Text>
+            <View style={styles.dividerLine} />
+          </View>
 
-        {/* Divider */}
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>OR</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        {/* Google Sign-In Button */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]}
-          onPress={handleGoogleSignIn}
-          disabled={loading || googleLoading}
-        >
-          {googleLoading ? (
-            <ActivityIndicator color="#1F2937" />
-          ) : (
-            <>
-              <Image
-                source={require('../../../assets/images/google.png')}
-                style={styles.googleIcon}
-              />
-              <Text style={styles.googleBtnText}>Continue with Google</Text>
-            </>
-          )}
-        </TouchableOpacity>
-
-        {/* Footer */}
-        <View style={styles.footerRow}>
-          <Text style={styles.footerText}>New here? </Text>
+          {/* Google Sign-In Button */}
           <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('Signup')}
+            activeOpacity={0.85}
+            style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]}
+            onPress={handleGoogleSignIn}
+            disabled={loading || googleLoading}
           >
-            <Text style={styles.signupLink}>Sign up</Text>
+            {googleLoading ? (
+              <ActivityIndicator color="#1F2937" />
+            ) : (
+              <>
+                <Image
+                  source={require('../../../assets/images/google.png')}
+                  style={styles.googleIcon}
+                />
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              </>
+            )}
           </TouchableOpacity>
-        </View>
-      </ScrollView>
+
+          {/* Footer */}
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>New here? </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('Signup')}
+            >
+              <Text style={styles.signupLink}>Sign up</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
