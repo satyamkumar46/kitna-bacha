@@ -1,8 +1,8 @@
 import { useAppNavigation } from '@/navigation';
 import { signOutUser } from '@/services/authService';
+import { clearActiveSession } from '@/store';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { addExpense, ExpenseCategory, ExpenseItem } from '@/store/Slice/expenseSlice';
-import { clearUser } from '@/store/Slice/userSlice';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -174,7 +174,7 @@ export default function HomeScreen() {
           } catch (error) {
             console.warn('Sign out error:', error);
           } finally {
-            dispatch(clearUser());
+            clearActiveSession();
             navigation.reset({
               index: 0,
               routes: [{ name: 'Login' }],

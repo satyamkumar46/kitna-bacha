@@ -1,7 +1,6 @@
 import { useAppNavigation } from '@/navigation';
 import { googleSignin, resetPassword, signInWithEmail } from '@/services/authService';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { setUserProfile } from '@/store/Slice/userSlice';
+import { hydrateUserSession } from '@/store';
 import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
 import {
@@ -23,8 +22,6 @@ import { fs, MAX_CONTENT_WIDTH, ms, useResponsive } from '@/theme/responsive';
 
 export default function LoginScreen() {
   const navigation = useAppNavigation();
-  const dispatch = useAppDispatch();
-  const isSetupCompleted = useAppSelector((state) => state.budget.isSetupCompleted);
   const { maxContentWidth } = useResponsive();
 
   const [email, setEmail] = useState<string>('');
@@ -33,7 +30,7 @@ export default function LoginScreen() {
   const [googleLoading, setGoogleLoading] = useState<boolean>(false);
   const [isShowPassword, setIsShowPassword] = useState<boolean>(false);
 
-  const navigateAfterAuth = () => {
+  const navigateAfterAuth = (isSetupCompleted: boolean) => {
     navigation.reset({
       index: 0,
       routes: [{ name: isSetupCompleted ? 'MainTabs' : 'Setup' }],
@@ -49,15 +46,13 @@ export default function LoginScreen() {
     try {
       setLoading(true);
       const user = await signInWithEmail(email, password);
-      dispatch(
-        setUserProfile({
-          uid: user.uid,
-          fullName: user.displayName || user.email?.split('@')[0] || 'Student',
-          email: user.email || email.trim(),
-          photoURL: user.photoURL || '',
-        })
-      );
-      navigateAfterAuth();
+      const isSetupCompleted = await hydrateUserSession({
+        uid: user.uid,
+        fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+        email: user.email || email.trim(),
+        photoURL: user.photoURL || '',
+      });
+      navigateAfterAuth(isSetupCompleted);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to log in.';
       Alert.alert('Login Failed', message);
@@ -70,15 +65,13 @@ export default function LoginScreen() {
     try {
       setGoogleLoading(true);
       const user = await googleSignin();
-      dispatch(
-        setUserProfile({
-          uid: user.uid,
-          fullName: user.displayName || user.email?.split('@')[0] || 'Student',
-          email: user.email || '',
-          photoURL: user.photoURL || '',
-        })
-      );
-      navigateAfterAuth();
+      const isSetupCompleted = await hydrateUserSession({
+        uid: user.uid,
+        fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+        email: user.email || '',
+        photoURL: user.photoURL || '',
+      });
+      navigateAfterAuth(isSetupCompleted);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Google Sign-In failed.';
       if (!message.toLowerCase().includes('cancelled')) {

@@ -55,9 +55,13 @@ export const budgetSlice = createSlice({
             PayloadAction<string>) => {
             state.currency = action.payload;
         },
+        hydrateBudget: (_state, action: PayloadAction<BudgetSlice>) => ({
+            ...initialState,
+            ...action.payload,
+        }),
         resetBudget: () => initialState,
     },
 });
 
-export const { setMonthlyBudget, updateCurrency, resetBudget } = budgetSlice.actions;
+export const { setMonthlyBudget, updateCurrency, hydrateBudget, resetBudget } = budgetSlice.actions;
 export default budgetSlice.reducer;

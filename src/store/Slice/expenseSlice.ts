@@ -44,11 +44,16 @@ export const expenseSlice = createSlice({
                 state.transactions[index] = action.payload;
             }
         },
+        hydrateExpenses: (state, action: PayloadAction<ExpenseState>) => {
+            state.transactions = Array.isArray(action.payload.transactions)
+                ? action.payload.transactions
+                : [];
+        },
         clearAllExpenses: (state) => {
             state.transactions = [];
         },
     },
 });
 
-export const { addExpense, removeExpense, updateExpense, clearAllExpenses } = expenseSlice.actions;
+export const { addExpense, removeExpense, updateExpense, hydrateExpenses, clearAllExpenses } = expenseSlice.actions;
 export default expenseSlice.reducer;

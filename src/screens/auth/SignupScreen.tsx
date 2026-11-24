@@ -1,7 +1,6 @@
 import { useAppNavigation } from '@/navigation';
 import { googleSignin, signUpWithEmail } from '@/services/authService';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { setUserProfile } from '@/store/Slice/userSlice';
+import { hydrateUserSession } from '@/store';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
@@ -25,8 +24,6 @@ import { fs, MAX_CONTENT_WIDTH, ms, useResponsive } from '@/theme/responsive';
 export default function SignupScreen() {
 
   const navigation = useAppNavigation();
-  const dispatch = useAppDispatch();
-  const isSetupCompleted = useAppSelector((state) => state.budget.isSetupCompleted);
   const { maxContentWidth } = useResponsive();
 
   const [email, setEmail] = useState<string>('');
@@ -62,19 +59,17 @@ export default function SignupScreen() {
         fullName,
       });
 
-      dispatch(
-        setUserProfile({
-          uid: user.uid,
-          fullName: fullName.trim(),
-          collegeName: collegeName.trim(),
-          email: user.email || email.trim(),
-          photoURL: user.photoURL || '',
-        })
-      );
+      const isSetupCompleted = await hydrateUserSession({
+        uid: user.uid,
+        fullName: fullName.trim(),
+        collegeName: collegeName.trim(),
+        email: user.email || email.trim(),
+        photoURL: user.photoURL || '',
+      });
 
       navigation.reset({
         index: 0,
-        routes: [{ name: 'Setup' }],
+        routes: [{ name: isSetupCompleted ? 'MainTabs' : 'Setup' }],
       });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to create account.';
@@ -88,15 +83,13 @@ export default function SignupScreen() {
     try {
       setGoogleLoading(true);
       const user = await googleSignin();
-      dispatch(
-        setUserProfile({
-          uid: user.uid,
-          fullName: user.displayName || user.email?.split('@')[0] || 'Student',
-          collegeName: collegeName.trim(),
-          email: user.email || '',
-          photoURL: user.photoURL || '',
-        })
-      );
+      const isSetupCompleted = await hydrateUserSession({
+        uid: user.uid,
+        fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+        collegeName: collegeName.trim(),
+        email: user.email || '',
+        photoURL: user.photoURL || '',
+      });
       navigation.reset({
         index: 0,
         routes: [{ name: isSetupCompleted ? 'MainTabs' : 'Setup' }],

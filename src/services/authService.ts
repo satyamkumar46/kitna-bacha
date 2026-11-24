@@ -103,6 +103,7 @@ export async function googleSignin(): Promise<User> {
         }
 
         const idToken = response.data.idToken;
+        
         if (!idToken) {
             throw new Error('Google ID token was not returned. Check your Web Client ID.');
         }
