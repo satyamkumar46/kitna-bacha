@@ -1,3 +1,4 @@
+import OwlFloatingButton from '@/components/OwlFloatingButton';
 import { useAppNavigation } from '@/navigation';
 import { signOutUser } from '@/services/authService';
 import { clearActiveSession } from '@/store';
@@ -380,6 +381,9 @@ export default function HomeScreen() {
           {/* Bottom spacing for floating button */}
           <View style={{ height: ms(90) }} />
         </ScrollView>
+
+        {/* Floating Owl Assistant Button */}
+        <OwlFloatingButton />
 
         {/* Floating Add Expense Button */}
         <View style={styles.floatingButtonContainer}>
