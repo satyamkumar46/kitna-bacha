@@ -2,7 +2,7 @@ import { useAppNavigation } from '@/navigation';
 import { googleSignin, signInWithEmail } from '@/services/authService';
 import { hydrateUserSession } from '@/store';
 import Feather from '@expo/vector-icons/Feather';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,11 +18,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppColors } from '@/theme/colors';
 import { fs, MAX_CONTENT_WIDTH, ms, useResponsive } from '@/theme/responsive';
+import { useTheme } from '@/theme/ThemeContext';
 
 export default function LoginScreen() {
   const navigation = useAppNavigation();
   const { maxContentWidth } = useResponsive();
+  const { colors, isDark, toggleTheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -113,6 +117,18 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Theme Toggle */}
+          <View style={styles.topUtilityRow}>
+            <TouchableOpacity
+              style={styles.themeToggleBtn}
+              onPress={toggleTheme}
+              activeOpacity={0.7}
+              accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              <Feather name={isDark ? 'sun' : 'moon'} size={ms(18)} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
           {/* App Logo & Header */}
           <View style={styles.headerSection}>
             <View style={styles.logoBadge}>
@@ -138,12 +154,12 @@ export default function LoginScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.label}>EMAIL</Text>
               <View style={styles.inputContainer}>
-                <Feather name="mail" size={ms(19)} color="#6B7280" style={styles.inputIcon} />
+                <Feather name="mail" size={ms(19)} color={colors.iconMuted} style={styles.inputIcon} />
                 <TextInput
                   value={email}
                   onChangeText={setEmail}
                   placeholder="Enter your email address"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.placeholder}
                   style={styles.textInput}
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -155,17 +171,17 @@ export default function LoginScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.label}>PASSWORD</Text>
               <View style={styles.inputContainer}>
-                <Feather name="lock" size={ms(19)} color="#6B7280" style={styles.inputIcon} />
+                <Feather name="lock" size={ms(19)} color={colors.iconMuted} style={styles.inputIcon} />
                 <TextInput
                   value={password}
                   onChangeText={setPassword}
                   placeholder="Enter your password"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.placeholder}
                   style={styles.textInput}
                   secureTextEntry={!isShowPassword}
                 />
                 <TouchableOpacity activeOpacity={0.7} style={styles.eyeIconBtn} onPress={toggleShowPassword}>
-                  <Feather name={isShowPassword ? "eye" : "eye-off"} size={ms(20)} color="#6B7280" />
+                  <Feather name={isShowPassword ? "eye" : "eye-off"} size={ms(20)} color={colors.iconMuted} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -189,7 +205,7 @@ export default function LoginScreen() {
             disabled={loading || googleLoading}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={colors.onPrimary} />
             ) : (
               <Text style={styles.loginBtnText}>Log in</Text>
             )}
@@ -210,7 +226,7 @@ export default function LoginScreen() {
             disabled={loading || googleLoading}
           >
             {googleLoading ? (
-              <ActivityIndicator color="#1F2937" />
+              <ActivityIndicator color={colors.textPrimary} />
             ) : (
               <>
                 <Image
@@ -238,10 +254,10 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FAF9FE',
+    backgroundColor: colors.background,
   },
   keyboardAvoid: {
     flex: 1,
@@ -252,12 +268,26 @@ const styles = StyleSheet.create({
     maxWidth: MAX_CONTENT_WIDTH,
     alignSelf: 'center',
     paddingHorizontal: ms(24),
-    paddingTop: ms(16),
+    paddingTop: ms(12),
     paddingBottom: ms(36),
+  },
+  topUtilityRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  themeToggleBtn: {
+    width: ms(38),
+    height: ms(38),
+    borderRadius: ms(19),
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerSection: {
     alignItems: 'center',
-    marginTop: ms(12),
+    marginTop: ms(4),
   },
   logoBadge: {
     width: ms(72),
@@ -322,24 +352,24 @@ const styles = StyleSheet.create({
   appTitle: {
     fontSize: fs(26),
     fontWeight: '800',
-    color: '#131B2E',
+    color: colors.textPrimary,
     marginTop: ms(18),
     letterSpacing: -0.3,
   },
   appSubtitle: {
     fontSize: fs(14),
     fontWeight: '500',
-    color: '#4B5563',
+    color: colors.textMuted,
     marginTop: ms(6),
   },
   titleSection: {
-    marginTop: ms(34),
+    marginTop: ms(30),
     marginBottom: ms(20),
   },
   heading: {
     fontSize: fs(23),
     fontWeight: '800',
-    color: '#111827',
+    color: colors.textPrimary,
     letterSpacing: -0.4,
   },
   formSection: {
@@ -351,20 +381,20 @@ const styles = StyleSheet.create({
   label: {
     fontSize: fs(11.5),
     fontWeight: '700',
-    color: '#374151',
+    color: colors.textSecondary,
     letterSpacing: 0.5,
     marginBottom: ms(8),
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.inputBg,
     borderRadius: ms(16),
     height: ms(54),
     paddingHorizontal: ms(16),
     borderWidth: 1,
-    borderColor: '#EEF0F5',
-    shadowColor: '#101828',
+    borderColor: colors.inputBorder,
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
@@ -377,7 +407,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: fs(14.5),
     fontWeight: '500',
-    color: '#111827',
+    color: colors.textPrimary,
     paddingVertical: 0,
   },
   eyeIconBtn: {
@@ -390,24 +420,24 @@ const styles = StyleSheet.create({
     marginBottom: ms(18),
   },
   forgotPasswordText: {
-    color: '#075246',
+    color: colors.primary,
     fontSize: fs(13.5),
     fontWeight: '700',
   },
   loginBtn: {
-    backgroundColor: '#075246',
+    backgroundColor: colors.primary,
     height: ms(52),
     borderRadius: ms(16),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#075246',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.22,
     shadowRadius: 8,
     elevation: 3,
   },
   loginBtnText: {
-    color: '#FFFFFF',
+    color: colors.onPrimary,
     fontSize: fs(15.5),
     fontWeight: '700',
   },
@@ -419,25 +449,25 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: colors.divider,
   },
   dividerText: {
     fontSize: fs(11.5),
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: colors.textSubtle,
     marginHorizontal: ms(14),
     letterSpacing: 0.5,
   },
   googleBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     height: ms(52),
     borderRadius: ms(16),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#EEF0F5',
-    shadowColor: '#101828',
+    borderColor: colors.border,
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
@@ -451,7 +481,7 @@ const styles = StyleSheet.create({
   },
   googleBtnText: {
     flexShrink: 1,
-    color: '#1F2937',
+    color: colors.textPrimary,
     fontSize: fs(15),
     fontWeight: '700',
   },
@@ -460,17 +490,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: ms(48),
+    marginTop: ms(44),
     marginBottom: ms(16),
   },
   footerText: {
     fontSize: fs(14),
     fontWeight: '500',
-    color: '#4B5563',
+    color: colors.textMuted,
   },
   signupLink: {
     fontSize: fs(14),
     fontWeight: '700',
-    color: '#075246',
+    color: colors.primary,
   },
 });

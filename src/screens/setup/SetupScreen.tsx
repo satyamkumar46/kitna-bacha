@@ -3,7 +3,7 @@ import { useAppDispatch } from '@/store/hooks';
 import { setMonthlyBudget } from '@/store/Slice/budgetSlice';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
     Alert,
     KeyboardAvoidingView,
@@ -17,7 +17,9 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppColors } from '@/theme/colors';
 import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
+import { useTheme } from '@/theme/ThemeContext';
 
 export default function SetupScreen() {
 
@@ -28,6 +30,8 @@ export default function SetupScreen() {
     const dispatch = useAppDispatch();
     const insets = useSafeAreaInsets();
     const { maxContentWidth } = useResponsive();
+    const { colors } = useTheme();
+    const styles = useMemo(() => createStyles(colors), [colors]);
 
     // Per-character width of the amount input, scaled with the font (and capped OS font scaling).
     const amountCharWidth = ms(23, 0.4) * Math.min(PixelRatio.getFontScale(), MAX_FONT_MULTIPLIER);
@@ -101,7 +105,7 @@ export default function SetupScreen() {
                             <MaterialCommunityIcons
                                 name="close-box-outline"
                                 size={ms(16)}
-                                color="#475569"
+                                color={colors.textMuted}
                             />
                             <Text style={styles.clearBtnText} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}>Clear</Text>
                         </TouchableOpacity>
@@ -118,7 +122,7 @@ export default function SetupScreen() {
                                 },
                             ]}
                             placeholder="0"
-                            placeholderTextColor="#0F766E"
+                            placeholderTextColor={colors.primary}
                             value={pocketMoney}
                             onChangeText={setPocketMoney}
                             keyboardType="number-pad"
@@ -156,7 +160,7 @@ export default function SetupScreen() {
                         <MaterialCommunityIcons
                             name="lightbulb-on"
                             size={ms(22)}
-                            color="#0D5C4E"
+                            color={colors.primary}
                         />
                     </View>
                     <View style={styles.burnTextContainer}>
@@ -195,7 +199,7 @@ export default function SetupScreen() {
                     <Feather
                         name="arrow-right"
                         size={ms(19)}
-                        color="#FFFFFF"
+                        color={colors.onPrimary}
                         style={styles.btnArrow}
                     />
                 </TouchableOpacity>
@@ -210,10 +214,10 @@ export default function SetupScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FAF9FE',
+        backgroundColor: colors.background,
     },
     scrollContent: {
         width: '100%',
@@ -231,7 +235,7 @@ const styles = StyleSheet.create({
         width: ms(38),
         height: ms(38),
         borderRadius: ms(19),
-        backgroundColor: '#E6F4FE',
+        backgroundColor: colors.surfaceSecondary,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: ms(12),
@@ -239,24 +243,24 @@ const styles = StyleSheet.create({
     heading: {
         fontSize: fs(27),
         fontWeight: '800',
-        color: '#131B2E',
+        color: colors.textPrimary,
         letterSpacing: -0.4,
         lineHeight: fs(35),
     },
     subheading: {
         fontSize: fs(14.5),
         fontWeight: '400',
-        color: '#4B5563',
+        color: colors.textMuted,
         lineHeight: fs(21),
         marginTop: ms(10),
     },
     pocketMoneyCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: colors.surface,
         borderRadius: ms(24),
         padding: ms(20),
         borderWidth: 1,
-        borderColor: '#EEF0F5',
-        shadowColor: '#101828',
+        borderColor: colors.border,
+        shadowColor: colors.shadow,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.04,
         shadowRadius: 8,
@@ -270,7 +274,7 @@ const styles = StyleSheet.create({
     cardHeaderTitle: {
         fontSize: fs(11.5),
         fontWeight: '700',
-        color: '#475569',
+        color: colors.textMuted,
         letterSpacing: 0.6,
         flexShrink: 1,
         marginRight: ms(8),
@@ -283,11 +287,11 @@ const styles = StyleSheet.create({
     clearBtnText: {
         fontSize: fs(13),
         fontWeight: '600',
-        color: '#475569',
+        color: colors.textMuted,
     },
     inputArea: {
         marginTop: ms(18),
-        backgroundColor: '#F5F7FD',
+        backgroundColor: colors.surfaceSecondary,
         borderRadius: ms(16),
         height: ms(70),
         flexDirection: 'row',
@@ -298,13 +302,13 @@ const styles = StyleSheet.create({
     currencySymbol: {
         fontSize: fs(34),
         fontWeight: '800',
-        color: '#086756',
+        color: colors.primary,
         marginRight: ms(4),
     },
     amountInput: {
         fontSize: fs(34),
         fontWeight: '800',
-        color: '#086756',
+        color: colors.primary,
         paddingVertical: 0,
         paddingHorizontal: 0,
         margin: 0,
@@ -314,7 +318,7 @@ const styles = StyleSheet.create({
     quickAddTitle: {
         fontSize: fs(11.5),
         fontWeight: '700',
-        color: '#475569',
+        color: colors.textMuted,
         letterSpacing: 0.6,
         marginTop: ms(20),
         marginBottom: ms(12),
@@ -325,7 +329,9 @@ const styles = StyleSheet.create({
         gap: ms(8),
     },
     pill: {
-        backgroundColor: '#EEF2FF',
+        backgroundColor: colors.surfaceSecondary,
+        borderWidth: 1,
+        borderColor: colors.border,
         paddingVertical: ms(9),
         paddingHorizontal: ms(15),
         borderRadius: ms(16),
@@ -333,11 +339,11 @@ const styles = StyleSheet.create({
     pillText: {
         fontSize: fs(13.5),
         fontWeight: '700',
-        color: '#1E293B',
+        color: colors.textPrimary,
     },
     burnCard: {
         marginTop: ms(18),
-        backgroundColor: '#E2F8EE',
+        backgroundColor: colors.primarySoft,
         borderRadius: ms(20),
         paddingVertical: ms(16),
         paddingHorizontal: ms(16),
@@ -348,7 +354,7 @@ const styles = StyleSheet.create({
         width: ms(44),
         height: ms(44),
         borderRadius: ms(22),
-        backgroundColor: '#BAF0D8',
+        backgroundColor: colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -359,29 +365,29 @@ const styles = StyleSheet.create({
     burnTag: {
         fontSize: fs(11.5),
         fontWeight: '800',
-        color: '#0D5C4E',
+        color: colors.primary,
         letterSpacing: 0.5,
         marginBottom: ms(4),
     },
     burnDescription: {
         fontSize: fs(14.5),
         fontWeight: '700',
-        color: '#111827',
+        color: colors.textPrimary,
     },
     burnAmount: {
-        color: '#0D5C4E',
+        color: colors.primary,
         fontWeight: '800',
     },
     messCard: {
         marginTop: ms(18),
-        backgroundColor: '#FFFFFF',
+        backgroundColor: colors.surface,
         borderRadius: ms(20),
         padding: ms(18),
         borderWidth: 1,
-        borderColor: '#EEF0F5',
+        borderColor: colors.border,
         flexDirection: 'row',
         alignItems: 'flex-start',
-        shadowColor: '#101828',
+        shadowColor: colors.shadow,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.03,
         shadowRadius: 6,
@@ -397,31 +403,31 @@ const styles = StyleSheet.create({
     messTitle: {
         fontSize: fs(15),
         fontWeight: '700',
-        color: '#111827',
+        color: colors.textPrimary,
     },
     messDescription: {
         fontSize: fs(13),
         fontWeight: '400',
-        color: '#4B5563',
+        color: colors.textMuted,
         lineHeight: fs(18.5),
         marginTop: ms(4),
     },
     primaryBtn: {
         marginTop: ms(26),
-        backgroundColor: '#0D5C4E',
+        backgroundColor: colors.primary,
         height: ms(54),
         borderRadius: ms(16),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#0D5C4E',
+        shadowColor: colors.primary,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.2,
         shadowRadius: 8,
         elevation: 3,
     },
     primaryBtnText: {
-        color: '#FFFFFF',
+        color: colors.onPrimary,
         fontSize: fs(16),
         fontWeight: '700',
     },
@@ -430,7 +436,7 @@ const styles = StyleSheet.create({
     },
     footerNote: {
         textAlign: 'center',
-        color: '#6B7280',
+        color: colors.textMuted,
         fontSize: fs(13),
         fontWeight: '500',
         marginTop: ms(14),

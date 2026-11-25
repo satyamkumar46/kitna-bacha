@@ -1,6 +1,16 @@
 import { useAppNavigation } from '@/navigation';
 import { subscribeToAuthChanges } from '@/services/authService';
 import { clearActiveSession, hydrateUserSession } from '@/store';
+import {
+    fs,
+    isSmallDevice,
+    MAX_CONTENT_WIDTH,
+    MAX_FONT_MULTIPLIER,
+    ms,
+    s,
+    useResponsive,
+    vs,
+} from '@/theme/responsive';
 import Feather from '@expo/vector-icons/Feather';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -15,16 +25,6 @@ import {
     View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-    fs,
-    isSmallDevice,
-    MAX_CONTENT_WIDTH,
-    MAX_FONT_MULTIPLIER,
-    ms,
-    s,
-    useResponsive,
-    vs,
-} from '@/theme/responsive';
 
 export default function SplashScreen() {
     const navigation = useAppNavigation();
@@ -49,7 +49,7 @@ export default function SplashScreen() {
     const [statusText, setStatusText] = useState('Syncing daily limits...');
 
     useEffect(() => {
-        ExpoSplashScreen.hideAsync().catch(() => {});
+        ExpoSplashScreen.hideAsync().catch(() => { });
 
         // 1. Snappy entrance animation for logo & text
         Animated.parallel([
@@ -193,7 +193,7 @@ export default function SplashScreen() {
                 <View style={[styles.topBar, { maxWidth: maxContentWidth }]}>
                     <View style={styles.trustBadge}>
                         <Feather name="shield" size={ms(13)} color="#6EE7B7" />
-                        <Text style={styles.trustBadgeText} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}>STUDENT EXPENSE COMPASS</Text>
+                        <Text style={styles.trustBadgeText} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}>EXPENSE COMPASS</Text>
                     </View>
                 </View>
 

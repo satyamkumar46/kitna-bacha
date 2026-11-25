@@ -6,7 +6,7 @@ import { addExpense, ExpenseCategory, ExpenseItem } from '@/store/Slice/expenseS
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -20,13 +20,17 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppColors } from '@/theme/colors';
 import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
+import { useTheme } from '@/theme/ThemeContext';
 
 export default function HomeScreen() {
   const navigation = useAppNavigation();
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   const { maxContentWidth } = useResponsive();
+  const { colors, isDark, toggleTheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   // Redux State
   const userName = useAppSelector((state) => state.user.fullName);
@@ -199,14 +203,24 @@ export default function HomeScreen() {
               <Text style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Hey {firstName} 👋</Text>
               <Text style={styles.dateText}>{formattedDate}</Text>
             </View>
-            <TouchableOpacity
-              style={styles.logoutBtn}
-              onPress={handleSignOut}
-              activeOpacity={0.7}
-              accessibilityLabel="Sign out"
-            >
-              <Feather name="log-out" size={ms(18)} color="#475569" />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                style={styles.logoutBtn}
+                onPress={toggleTheme}
+                activeOpacity={0.7}
+                accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                <Feather name={isDark ? 'sun' : 'moon'} size={ms(18)} color={colors.textSecondary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.logoutBtn}
+                onPress={handleSignOut}
+                activeOpacity={0.7}
+                accessibilityLabel="Sign out"
+              >
+                <Feather name="log-out" size={ms(18)} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Today's Spend Card */}
@@ -342,7 +356,7 @@ export default function HomeScreen() {
                       <View
                         style={[
                           styles.itemIconWrapper,
-                          { backgroundColor: details.iconBg },
+                          { backgroundColor: isDark ? colors.surfaceSecondary : details.iconBg },
                         ]}
                       >
                         {details.icon}
@@ -374,7 +388,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('AddExpense')}
           >
-            <Feather name="plus" size={ms(18)} color="#FFFFFF" />
+            <Feather name="plus" size={ms(18)} color={colors.onPrimary} />
             <Text style={styles.addExpenseText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}>Add expense</Text>
           </TouchableOpacity>
         </View>
@@ -413,7 +427,7 @@ export default function HomeScreen() {
                 onPress={() => setIsModalVisible(false)}
                 activeOpacity={0.7}
               >
-                <Feather name="x" size={ms(20)} color="#64748B" />
+                <Feather name="x" size={ms(20)} color={colors.iconMuted} />
               </TouchableOpacity>
             </View>
 
@@ -423,7 +437,7 @@ export default function HomeScreen() {
               style={styles.amountInput}
               maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
               placeholder="0"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.placeholder}
               keyboardType="numeric"
               value={newAmount}
               onChangeText={setNewAmount}
@@ -435,7 +449,7 @@ export default function HomeScreen() {
               style={styles.textInput}
               maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
               placeholder="e.g. Samosa, Auto, Printouts"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.placeholder}
               value={newTitle}
               onChangeText={setNewTitle}
             />
@@ -446,7 +460,7 @@ export default function HomeScreen() {
               style={styles.textInput}
               maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
               placeholder="e.g. With friends, Campus travel"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.placeholder}
               value={newNote}
               onChangeText={setNewNote}
             />
@@ -500,10 +514,10 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors, isDark: boolean) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FAF9FE',
+    backgroundColor: colors.background,
   },
   wrapper: {
     flex: 1,
@@ -527,36 +541,41 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: ms(12),
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ms(8),
+  },
   logoutBtn: {
     width: ms(40),
     height: ms(40),
     borderRadius: ms(20),
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   greeting: {
     fontSize: fs(24),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     letterSpacing: -0.3,
   },
   dateText: {
     fontSize: fs(13.5),
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: ms(2),
     fontWeight: '500',
   },
   // Main Card
   todayCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: ms(20),
     padding: ms(18),
     marginBottom: ms(14),
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.borderSubtle,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.04,
@@ -573,13 +592,13 @@ const styles = StyleSheet.create({
     marginRight: ms(8),
     fontSize: fs(15),
     fontWeight: '600',
-    color: '#334155',
+    color: colors.textSecondary,
   },
   safeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ms(6),
-    backgroundColor: '#DCFCE7',
+    backgroundColor: colors.successBg,
     paddingHorizontal: ms(10),
     paddingVertical: ms(4),
     borderRadius: ms(14),
@@ -593,7 +612,7 @@ const styles = StyleSheet.create({
   safeBadgeText: {
     fontSize: fs(12),
     fontWeight: '700',
-    color: '#15803D',
+    color: colors.successText,
   },
   amountRow: {
     flexDirection: 'row',
@@ -606,12 +625,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: fs(40),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     letterSpacing: -1,
   },
   remainingLabel: {
     fontSize: fs(15),
-    color: '#64748B',
+    color: colors.textMuted,
     fontWeight: '500',
   },
   limitInfoRow: {
@@ -636,24 +655,24 @@ const styles = StyleSheet.create({
   spentLimitText: {
     flexShrink: 1,
     fontSize: fs(13),
-    color: '#334155',
+    color: colors.textSecondary,
     fontWeight: '500',
   },
   percentText: {
     fontSize: fs(13),
     fontWeight: '700',
-    color: '#0D5C4E',
+    color: colors.primary,
   },
   progressBarTrack: {
     height: ms(7),
-    backgroundColor: '#EEF2F6',
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: ms(4),
     overflow: 'hidden',
     marginBottom: ms(14),
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#0D5C4E',
+    backgroundColor: colors.primary,
     borderRadius: ms(4),
   },
   tipRow: {
@@ -663,7 +682,7 @@ const styles = StyleSheet.create({
   },
   tipText: {
     fontSize: fs(12.5),
-    color: '#475569',
+    color: colors.textMuted,
     fontWeight: '500',
     flex: 1,
   },
@@ -675,11 +694,11 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: ms(18),
     padding: ms(16),
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.borderSubtle,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -696,13 +715,13 @@ const styles = StyleSheet.create({
     marginRight: ms(4),
     fontSize: fs(13),
     fontWeight: '600',
-    color: '#475569',
+    color: colors.textMuted,
   },
   spentBadgeIcon: {
     width: ms(26),
     height: ms(26),
     borderRadius: ms(13),
-    backgroundColor: '#FFEDD5',
+    backgroundColor: colors.warningBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -710,24 +729,24 @@ const styles = StyleSheet.create({
     width: ms(26),
     height: ms(26),
     borderRadius: ms(13),
-    backgroundColor: '#DCFCE7',
+    backgroundColor: colors.successBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statAmount: {
     fontSize: fs(22),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginTop: ms(6),
     marginBottom: ms(2),
     letterSpacing: -0.3,
   },
   leftAmount: {
-    color: '#0D5C4E',
+    color: colors.primary,
   },
   statSubtitle: {
     fontSize: fs(12),
-    color: '#64748B',
+    color: colors.textMuted,
     fontWeight: '500',
   },
   // Expenses Section
@@ -751,10 +770,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: fs(18),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   itemsBadge: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: colors.surfaceSecondary,
     paddingHorizontal: ms(8),
     paddingVertical: ms(3),
     borderRadius: ms(12),
@@ -767,7 +786,7 @@ const styles = StyleSheet.create({
   totalSpentNegative: {
     fontSize: fs(16),
     fontWeight: '800',
-    color: '#DC2626',
+    color: colors.dangerText,
   },
   expensesList: {
     gap: ms(10),
@@ -775,11 +794,11 @@ const styles = StyleSheet.create({
   expenseItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     padding: ms(14),
     borderRadius: ms(16),
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.borderSubtle,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.02,
@@ -801,17 +820,17 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: fs(14.5),
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: ms(2),
   },
   itemSubtitle: {
     fontSize: fs(12),
-    color: '#64748B',
+    color: colors.textMuted,
   },
   itemAmount: {
     fontSize: fs(17),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   // Floating Add Button
   floatingButtonContainer: {
@@ -825,7 +844,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: ms(8),
-    backgroundColor: '#075246',
+    backgroundColor: colors.primary,
     paddingVertical: ms(14),
     paddingHorizontal: ms(24),
     borderRadius: ms(30),
@@ -838,17 +857,17 @@ const styles = StyleSheet.create({
   addExpenseText: {
     fontSize: fs(15),
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.onPrimary,
     letterSpacing: 0.2,
   },
   // Modal Styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    backgroundColor: colors.overlay,
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: ms(24),
     borderTopRightRadius: ms(24),
     padding: ms(24),
@@ -868,36 +887,36 @@ const styles = StyleSheet.create({
     marginRight: ms(8),
     fontSize: fs(19),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   inputLabel: {
     fontSize: fs(11),
     fontWeight: '700',
-    color: '#64748B',
+    color: colors.textMuted,
     letterSpacing: 0.6,
     marginBottom: ms(6),
     marginTop: ms(10),
   },
   amountInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: ms(12),
     paddingHorizontal: ms(16),
     paddingVertical: ms(12),
     fontSize: fs(22),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   textInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: ms(12),
     paddingHorizontal: ms(16),
     paddingVertical: ms(12),
     fontSize: fs(15),
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -910,22 +929,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: ms(4),
     paddingVertical: ms(8),
     borderRadius: ms(10),
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceSecondary,
     alignItems: 'center',
   },
   categoryChipSelected: {
-    backgroundColor: '#075246',
+    backgroundColor: colors.primary,
   },
   categoryChipText: {
     fontSize: fs(13),
     fontWeight: '600',
-    color: '#475569',
+    color: colors.textMuted,
   },
   categoryChipTextSelected: {
     color: '#FFFFFF',
   },
   modalSubmitBtn: {
-    backgroundColor: '#075246',
+    backgroundColor: colors.primary,
     borderRadius: ms(14),
     paddingVertical: ms(15),
     alignItems: 'center',
@@ -944,10 +963,10 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: fs(14),
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   emptySubtitle: {
     fontSize: fs(12),
-    color: '#94A3B8',
+    color: colors.textSubtle,
   },
 });

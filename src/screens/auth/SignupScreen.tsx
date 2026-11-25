@@ -3,7 +3,7 @@ import { googleSignin, signUpWithEmail } from '@/services/authService';
 import { hydrateUserSession } from '@/store';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,12 +19,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { createUserProfile } from '@/services/userService';
+import { AppColors } from '@/theme/colors';
 import { fs, MAX_CONTENT_WIDTH, ms, useResponsive } from '@/theme/responsive';
+import { useTheme } from '@/theme/ThemeContext';
 
 export default function SignupScreen() {
 
   const navigation = useAppNavigation();
   const { maxContentWidth } = useResponsive();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -59,6 +64,14 @@ export default function SignupScreen() {
         fullName,
       });
 
+      await createUserProfile({
+        uid: user.uid,
+        fullName: fullName.trim(),
+        email: user.email || email.trim(),
+        collegeName: collegeName.trim(),
+        photoURL: user.photoURL || '',
+      })
+
       const isSetupCompleted = await hydrateUserSession({
         uid: user.uid,
         fullName: fullName.trim(),
@@ -83,6 +96,15 @@ export default function SignupScreen() {
     try {
       setGoogleLoading(true);
       const user = await googleSignin();
+
+      await createUserProfile({
+        uid: user.uid,
+        fullName: user.displayName || user.email?.split('@')[0] || 'Student',
+        email: user.email || '',
+        collegeName: collegeName.trim(),
+        photoURL: user.photoURL || '',
+      });
+
       const isSetupCompleted = await hydrateUserSession({
         uid: user.uid,
         fullName: user.displayName || user.email?.split('@')[0] || 'Student',
@@ -115,182 +137,182 @@ export default function SignupScreen() {
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* App Logo & Header */}
-        <View style={styles.headerSection}>
-          <View style={styles.logoOuterGlow}>
-            <View style={styles.logoBadge}>
-              <View style={styles.logoDot} />
-              <View style={styles.logoShapeTop} />
-              <View style={styles.logoShapeStem} />
-              <View style={styles.logoShapeLoop} />
-              <View style={styles.logoShapeBar} />
-            </View>
-          </View>
-
-          <Text style={styles.appTitle}>Kitna Bacha</Text>
-          <Text style={styles.appSubtitle}>Know how much you can spend today</Text>
-        </View>
-
-        {/* Section Heading */}
-        <View style={styles.titleSection}>
-          <Text style={styles.heading}>Create your account</Text>
-          <Text style={styles.subheading}>Track your daily pocket money seamlessly</Text>
-        </View>
-
-        {/* Form Fields */}
-        <View style={styles.formSection}>
-          {/* Full Name */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>FULL NAME</Text>
-            <View style={styles.inputContainer}>
-              <Feather name="user" size={ms(19)} color="#0D5C4E" style={styles.inputIcon} />
-              <TextInput
-                placeholder="Enter your full name"
-                placeholderTextColor="#9CA3AF"
-                value={fullName}
-                onChangeText={setFullName}
-                style={styles.textInput}
-                autoCapitalize="words"
-              />
-            </View>
-          </View>
-
-          {/* College Email */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>EMAIL</Text>
-            <View style={styles.inputContainer}>
-              <Feather name="mail" size={ms(19)} color="#0D5C4E" style={styles.inputIcon} />
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="Enter your email"
-                placeholderTextColor="#9CA3AF"
-                style={styles.textInput}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
-          </View>
-
-          {/* Create Password */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>CREATE PASSWORD</Text>
-            <View style={styles.inputContainer}>
-              <Feather name="lock" size={ms(19)} color="#0D5C4E" style={styles.inputIcon} />
-              <TextInput
-                placeholder="Min. 8 characters"
-                placeholderTextColor="#9CA3AF"
-                value={password}
-                onChangeText={setPassword}
-                style={styles.textInput}
-                secureTextEntry={!showPassword}
-              />
-              <TouchableOpacity activeOpacity={0.7} style={styles.eyeIconBtn} onPress={toggleShowPassword}>
-                <Feather name={showPassword ? "eye" : "eye-off"} size={ms(20)} color="#8D99AE" />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* College / Campus (Optional) */}
-          <View style={styles.inputGroup}>
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>COLLEGE / CAMPUS</Text>
-              <Text style={styles.optionalText}>optional</Text>
-            </View>
-            <View style={styles.inputContainer}>
-              <MaterialCommunityIcons
-                name="school-outline"
-                size={ms(21)}
-                color="#0D5C4E"
-                style={styles.inputIcon}
-              />
-              <TextInput
-                placeholder="IIT Bombay, DU, etc."
-                placeholderTextColor="#9CA3AF"
-                value={collegeName}
-                onChangeText={setCollegeName}
-                style={styles.textInput}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Terms of Service & Privacy Policy */}
-        <Text style={styles.termsText}>
-          By signing up, you agree to our{' '}
-          <Text style={styles.termsLink}>Terms of Service</Text> &{'\n'}
-          <Text style={styles.termsLink}>Privacy Policy</Text>
-        </Text>
-
-        {/* Primary Action Button */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[styles.createAccountBtn, (loading || googleLoading) && { opacity: 0.7 }]}
-          onPress={handleSignUp}
-          disabled={loading || googleLoading}
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Text style={styles.createAccountBtnText}>Create Account</Text>
-              <Feather name="arrow-right" size={ms(18)} color="#FFFFFF" style={styles.arrowIcon} />
-            </>
-          )}
-        </TouchableOpacity>
+          {/* App Logo & Header */}
+          <View style={styles.headerSection}>
+            <View style={styles.logoOuterGlow}>
+              <View style={styles.logoBadge}>
+                <View style={styles.logoDot} />
+                <View style={styles.logoShapeTop} />
+                <View style={styles.logoShapeStem} />
+                <View style={styles.logoShapeLoop} />
+                <View style={styles.logoShapeBar} />
+              </View>
+            </View>
 
-        {/* Divider */}
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>OR</Text>
-          <View style={styles.dividerLine} />
-        </View>
+            <Text style={styles.appTitle}>Kitna Bacha</Text>
+            <Text style={styles.appSubtitle}>Know how much you can spend today</Text>
+          </View>
 
-        {/* Google Sign-In Button */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]}
-          onPress={handleGoogleSignIn}
-          disabled={loading || googleLoading}
-        >
-          {googleLoading ? (
-            <ActivityIndicator color="#1F2937" />
-          ) : (
-            <>
-              <Image
-                source={require('../../../assets/images/google.png')}
-                style={styles.googleIcon}
-              />
-              <Text style={styles.googleBtnText}>Continue with Google</Text>
-            </>
-          )}
-        </TouchableOpacity>
+          {/* Section Heading */}
+          <View style={styles.titleSection}>
+            <Text style={styles.heading}>Create your account</Text>
+            <Text style={styles.subheading}>Track your daily pocket money seamlessly</Text>
+          </View>
 
-        {/* Footer */}
-        <View style={styles.footerRow}>
-          <Text style={styles.footerText}>Already have an account? </Text>
+          {/* Form Fields */}
+          <View style={styles.formSection}>
+            {/* Full Name */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>FULL NAME</Text>
+              <View style={styles.inputContainer}>
+                <Feather name="user" size={ms(19)} color={colors.primary} style={styles.inputIcon} />
+                <TextInput
+                  placeholder="Enter your full name"
+                  placeholderTextColor={colors.placeholder}
+                  value={fullName}
+                  onChangeText={setFullName}
+                  style={styles.textInput}
+                  autoCapitalize="words"
+                />
+              </View>
+            </View>
+
+            {/* College Email */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>EMAIL</Text>
+              <View style={styles.inputContainer}>
+                <Feather name="mail" size={ms(19)} color={colors.primary} style={styles.inputIcon} />
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Enter your email"
+                  placeholderTextColor={colors.placeholder}
+                  style={styles.textInput}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+
+            {/* Create Password */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>CREATE PASSWORD</Text>
+              <View style={styles.inputContainer}>
+                <Feather name="lock" size={ms(19)} color={colors.primary} style={styles.inputIcon} />
+                <TextInput
+                  placeholder="Min. 8 characters"
+                  placeholderTextColor={colors.placeholder}
+                  value={password}
+                  onChangeText={setPassword}
+                  style={styles.textInput}
+                  secureTextEntry={!showPassword}
+                />
+                <TouchableOpacity activeOpacity={0.7} style={styles.eyeIconBtn} onPress={toggleShowPassword}>
+                  <Feather name={showPassword ? "eye" : "eye-off"} size={ms(20)} color={colors.iconMuted} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* College / Campus (Optional) */}
+            <View style={styles.inputGroup}>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>COLLEGE / CAMPUS</Text>
+                <Text style={styles.optionalText}>optional</Text>
+              </View>
+              <View style={styles.inputContainer}>
+                <MaterialCommunityIcons
+                  name="school-outline"
+                  size={ms(21)}
+                  color={colors.primary}
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  placeholder="IIT Bombay, DU, etc."
+                  placeholderTextColor={colors.placeholder}
+                  value={collegeName}
+                  onChangeText={setCollegeName}
+                  style={styles.textInput}
+                />
+              </View>
+            </View>
+          </View>
+
+          {/* Terms of Service & Privacy Policy */}
+          <Text style={styles.termsText}>
+            By signing up, you agree to our{' '}
+            <Text style={styles.termsLink}>Terms of Service</Text> &{'\n'}
+            <Text style={styles.termsLink}>Privacy Policy</Text>
+          </Text>
+
+          {/* Primary Action Button */}
           <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('Login')}
+            activeOpacity={0.85}
+            style={[styles.createAccountBtn, (loading || googleLoading) && { opacity: 0.7 }]}
+            onPress={handleSignUp}
+            disabled={loading || googleLoading}
           >
-            <Text style={styles.loginLink}>Log in</Text>
+            {loading ? (
+              <ActivityIndicator color={colors.onPrimary} />
+            ) : (
+              <>
+                <Text style={styles.createAccountBtnText}>Create Account</Text>
+                <Feather name="arrow-right" size={ms(18)} color={colors.onPrimary} style={styles.arrowIcon} />
+              </>
+            )}
           </TouchableOpacity>
-        </View>
-      </ScrollView>
+
+          {/* Divider */}
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>OR</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Google Sign-In Button */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.googleBtn, (loading || googleLoading) && { opacity: 0.7 }]}
+            onPress={handleGoogleSignIn}
+            disabled={loading || googleLoading}
+          >
+            {googleLoading ? (
+              <ActivityIndicator color={colors.textPrimary} />
+            ) : (
+              <>
+                <Image
+                  source={require('../../../assets/images/google.png')}
+                  style={styles.googleIcon}
+                />
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          {/* Footer */}
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>Already have an account? </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('Login')}
+            >
+              <Text style={styles.loginLink}>Log in</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FAF9FE',
+    backgroundColor: colors.background,
   },
   keyboardAvoid: {
     flex: 1,
@@ -312,16 +334,16 @@ const styles = StyleSheet.create({
     width: ms(68),
     height: ms(68),
     borderRadius: ms(22),
-    backgroundColor: '#EEF0FB',
+    backgroundColor: colors.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#8C98BA',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
     shadowRadius: 10,
     elevation: 4,
     borderWidth: 1.5,
-    borderColor: '#E2E6F5',
+    borderColor: colors.border,
   },
   logoBadge: {
     width: ms(46),
@@ -381,14 +403,14 @@ const styles = StyleSheet.create({
   appTitle: {
     fontSize: fs(26),
     fontWeight: '800',
-    color: '#131B2E',
+    color: colors.textPrimary,
     marginTop: ms(18),
     letterSpacing: -0.3,
   },
   appSubtitle: {
     fontSize: fs(14),
     fontWeight: '500',
-    color: '#4B5563',
+    color: colors.textMuted,
     marginTop: ms(6),
   },
   titleSection: {
@@ -399,13 +421,13 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: fs(23),
     fontWeight: '800',
-    color: '#111827',
+    color: colors.textPrimary,
     letterSpacing: -0.4,
   },
   subheading: {
     fontSize: fs(13.5),
     fontWeight: '400',
-    color: '#4B5563',
+    color: colors.textMuted,
     marginTop: ms(5),
   },
   formSection: {
@@ -424,7 +446,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: fs(11.5),
     fontWeight: '700',
-    color: '#374151',
+    color: colors.textSecondary,
     letterSpacing: 0.5,
     marginBottom: ms(8),
   },
@@ -432,19 +454,19 @@ const styles = StyleSheet.create({
     marginLeft: ms(8),
     fontSize: fs(12),
     fontWeight: '600',
-    color: '#6B7280',
+    color: colors.textMuted,
     marginBottom: ms(8),
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.inputBg,
     borderRadius: ms(16),
     height: ms(54),
     paddingHorizontal: ms(16),
     borderWidth: 1,
-    borderColor: '#EEF0F5',
-    shadowColor: '#101828',
+    borderColor: colors.inputBorder,
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
@@ -457,7 +479,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: fs(14.5),
     fontWeight: '500',
-    color: '#111827',
+    color: colors.textPrimary,
     paddingVertical: 0,
   },
   eyeIconBtn: {
@@ -468,30 +490,30 @@ const styles = StyleSheet.create({
     fontSize: fs(12),
     lineHeight: fs(18),
     fontWeight: '400',
-    color: '#6B7280',
+    color: colors.textMuted,
     textAlign: 'center',
     marginTop: ms(8),
     marginBottom: ms(20),
   },
   termsLink: {
-    color: '#0D5C4E',
+    color: colors.primary,
     fontWeight: '600',
   },
   createAccountBtn: {
-    backgroundColor: '#0D5C4E',
+    backgroundColor: colors.primary,
     height: ms(52),
     borderRadius: ms(16),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0D5C4E',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.22,
     shadowRadius: 8,
     elevation: 3,
   },
   createAccountBtnText: {
-    color: '#FFFFFF',
+    color: colors.onPrimary,
     fontSize: fs(15.5),
     fontWeight: '700',
   },
@@ -506,25 +528,25 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: colors.divider,
   },
   dividerText: {
     fontSize: fs(11.5),
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: colors.textSubtle,
     marginHorizontal: ms(14),
     letterSpacing: 0.5,
   },
   googleBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     height: ms(52),
     borderRadius: ms(16),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#EEF0F5',
-    shadowColor: '#101828',
+    borderColor: colors.border,
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
@@ -538,7 +560,7 @@ const styles = StyleSheet.create({
   },
   googleBtnText: {
     flexShrink: 1,
-    color: '#1F2937',
+    color: colors.textPrimary,
     fontSize: fs(15),
     fontWeight: '700',
   },
@@ -553,11 +575,11 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: fs(14),
     fontWeight: '500',
-    color: '#4B5563',
+    color: colors.textMuted,
   },
   loginLink: {
     fontSize: fs(14),
     fontWeight: '700',
-    color: '#0D5C4E',
+    color: colors.primary,
   },
 });

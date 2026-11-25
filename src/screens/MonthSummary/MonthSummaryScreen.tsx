@@ -23,7 +23,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppColors } from '@/theme/colors';
 import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
+import { useTheme } from '@/theme/ThemeContext';
 
 interface MonthOption {
   id: string; // e.g. "2026-9"
@@ -35,6 +37,8 @@ interface MonthOption {
 
 export default function MonthSummaryScreen() {
   const { maxContentWidth } = useResponsive();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const budget = useAppSelector((state) => state.budget);
   const transactions = useAppSelector((state) => state.expenses.transactions);
 
@@ -315,7 +319,7 @@ export default function MonthSummaryScreen() {
           {/* Top Badges */}
           <View style={styles.badgeRow}>
             <View style={styles.budgetPill}>
-              <Ionicons name="card-outline" size={ms(14)} color="#075246" />
+              <Ionicons name="card-outline" size={ms(14)} color={colors.primary} />
               <Text
                 style={styles.budgetText}
                 numberOfLines={1}
@@ -364,7 +368,7 @@ export default function MonthSummaryScreen() {
                 {currency}{kitnaBacha.toLocaleString()}
               </Text>
               <View style={styles.metricMetaRow}>
-                <Ionicons name="time-outline" size={ms(13)} color="#075246" />
+                <Ionicons name="time-outline" size={ms(13)} color={colors.primary} />
                 <Text style={styles.metricMetaTextTeal} numberOfLines={1}>
                   {currency}{dailySafeTarget} / day safe
                 </Text>
@@ -573,7 +577,7 @@ export default function MonthSummaryScreen() {
         {/* Export Month Sheet Bottom Card */}
         <View style={styles.exportCard}>
           <View style={styles.exportIconCircle}>
-            <Feather name="download" size={ms(18)} color="#075246" />
+            <Feather name="download" size={ms(18)} color={colors.primary} />
           </View>
 
           <View style={styles.exportTextWrap}>
@@ -629,7 +633,7 @@ export default function MonthSummaryScreen() {
                         {m.monthName} ({m.label})
                       </Text>
                       {isSelected && (
-                        <Ionicons name="checkmark" size={ms(18)} color="#075246" />
+                        <Ionicons name="checkmark" size={ms(18)} color={colors.primary} />
                       )}
                     </TouchableOpacity>
                   );
@@ -644,10 +648,10 @@ export default function MonthSummaryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors, isDark: boolean) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FAF9FE',
+    backgroundColor: colors.background,
   },
   scrollContent: {
     paddingHorizontal: ms(18),
@@ -672,7 +676,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: fs(24),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     letterSpacing: -0.5,
     marginBottom: ms(3),
   },
@@ -683,23 +687,23 @@ const styles = StyleSheet.create({
   },
   headerSubtitleMonth: {
     fontSize: fs(13),
-    color: '#64748B',
+    color: colors.textMuted,
     fontWeight: '500',
   },
   headerSubtitleBullet: {
     fontSize: fs(13),
-    color: '#94A3B8',
+    color: colors.textSubtle,
   },
   headerSubtitleDays: {
     fontSize: fs(13),
-    color: '#D97706',
+    color: colors.warningText,
     fontWeight: '700',
   },
   monthPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ms(5),
-    backgroundColor: '#EEF2FF',
+    backgroundColor: colors.surfaceSecondary,
     paddingHorizontal: ms(12),
     paddingVertical: ms(6),
     borderRadius: ms(12),
@@ -712,11 +716,11 @@ const styles = StyleSheet.create({
   },
   // Main Progress Card
   monthProgressCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: ms(22),
     padding: ms(16),
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.borderSubtle,
     marginBottom: ms(14),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
@@ -736,7 +740,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: ms(6),
-    backgroundColor: '#F0FDF4',
+    backgroundColor: colors.infoBg,
     paddingHorizontal: ms(10),
     paddingVertical: ms(5),
     borderRadius: ms(8),
@@ -745,11 +749,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: fs(12),
     fontWeight: '700',
-    color: '#075246',
+    color: colors.primary,
   },
   usedBadge: {
     flexShrink: 0,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: colors.warningBg,
     paddingHorizontal: ms(8),
     paddingVertical: ms(4),
     borderRadius: ms(6),
@@ -757,7 +761,7 @@ const styles = StyleSheet.create({
   usedBadgeText: {
     fontSize: fs(10.5),
     fontWeight: '800',
-    color: '#B45309',
+    color: colors.warningText,
     letterSpacing: 0.5,
   },
   metricTilesRow: {
@@ -767,22 +771,22 @@ const styles = StyleSheet.create({
   },
   metricTile: {
     flex: 1,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: colors.warningBg,
     padding: ms(12),
     borderRadius: ms(14),
     borderWidth: 1,
-    borderColor: '#FFEDD5',
+    borderColor: colors.warningBg,
   },
   metricTileLabel: {
     fontSize: fs(12),
     fontWeight: '600',
-    color: '#9A3412',
+    color: colors.warningText,
     marginBottom: ms(4),
   },
   metricTileAmount: {
     fontSize: fs(22),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: ms(4),
   },
   metricMetaRow: {
@@ -798,40 +802,40 @@ const styles = StyleSheet.create({
   },
   metricTileTeal: {
     flex: 1,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: colors.infoBg,
     padding: ms(12),
     borderRadius: ms(14),
     borderWidth: 1,
-    borderColor: '#DCFCE7',
+    borderColor: colors.successBg,
   },
   metricTileLabelTeal: {
     fontSize: fs(12),
     fontWeight: '600',
-    color: '#166534',
+    color: colors.successText,
     marginBottom: ms(4),
   },
   metricTileAmountTeal: {
     fontSize: fs(22),
     fontWeight: '800',
-    color: '#075246',
+    color: colors.primary,
     marginBottom: ms(4),
   },
   metricMetaTextTeal: {
     flexShrink: 1,
     fontSize: fs(11),
-    color: '#075246',
+    color: colors.primary,
     fontWeight: '600',
   },
   progressBarTrack: {
     height: ms(8),
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: ms(4),
     overflow: 'hidden',
     marginBottom: ms(8),
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#075246',
+    backgroundColor: colors.primary,
     borderRadius: ms(4),
   },
   progressBarFillOver: {
@@ -846,25 +850,25 @@ const styles = StyleSheet.create({
   progressFooterLabel: {
     fontSize: fs(11.5),
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textSubtle,
   },
   progressFooterMid: {
     flexShrink: 1,
     textAlign: 'center',
     fontSize: fs(11.5),
     fontWeight: '500',
-    color: '#64748B',
+    color: colors.textMuted,
   },
 
   // Pacing Banner
   pacingBanner: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: ms(16),
     padding: ms(12),
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.borderSubtle,
     marginBottom: ms(16),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
@@ -876,7 +880,7 @@ const styles = StyleSheet.create({
     width: ms(40),
     height: ms(40),
     borderRadius: ms(12),
-    backgroundColor: '#FFF7ED',
+    backgroundColor: colors.warningBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: ms(10),
@@ -887,12 +891,12 @@ const styles = StyleSheet.create({
   pacingTitle: {
     fontSize: fs(13.5),
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: ms(2),
   },
   pacingSubtitle: {
     fontSize: fs(11.5),
-    color: '#64748B',
+    color: colors.textMuted,
   },
 
   // Sections
@@ -916,11 +920,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: fs(17),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   clearFilterPill: {
     flexShrink: 0,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceSecondary,
     paddingHorizontal: ms(8),
     paddingVertical: ms(3),
     borderRadius: ms(6),
@@ -928,25 +932,25 @@ const styles = StyleSheet.create({
   clearFilterText: {
     fontSize: fs(10.5),
     fontWeight: '700',
-    color: '#075246',
+    color: colors.primary,
   },
   filteredNotice: {
     fontSize: fs(11),
-    color: '#075246',
+    color: colors.primary,
     fontWeight: '600',
     marginTop: ms(1),
   },
   sectionCount: {
     fontSize: fs(12),
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   sectionAvgBadge: {
     flexShrink: 0,
     fontSize: fs(11),
     fontWeight: '800',
-    color: '#075246',
-    backgroundColor: '#CCFBF1',
+    color: colors.primary,
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: ms(8),
     paddingVertical: ms(3),
     borderRadius: ms(6),
@@ -954,11 +958,11 @@ const styles = StyleSheet.create({
 
   // Category Cards
   categoriesCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: ms(20),
     padding: ms(14),
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.borderSubtle,
     marginBottom: ms(18),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
@@ -976,7 +980,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#F8FAFC',
   },
   categoryRowSelected: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: colors.infoBg,
   },
   categoryTopRow: {
     flexDirection: 'row',
@@ -1003,11 +1007,11 @@ const styles = StyleSheet.create({
   categoryItemTitle: {
     fontSize: fs(14),
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   categoryItemCount: {
     fontSize: fs(11),
-    color: '#94A3B8',
+    color: colors.textSubtle,
     fontWeight: '500',
   },
   categoryInfoRight: {
@@ -1017,17 +1021,17 @@ const styles = StyleSheet.create({
   categoryPercent: {
     fontSize: fs(11.5),
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
     marginBottom: ms(2),
   },
   categoryAmount: {
     fontSize: fs(14),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   categoryBarTrack: {
     height: ms(5),
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: ms(2.5),
     overflow: 'hidden',
   },
@@ -1038,11 +1042,11 @@ const styles = StyleSheet.create({
 
   // Days Card
   daysCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: ms(20),
     padding: ms(14),
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.borderSubtle,
     marginBottom: ms(16),
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
@@ -1072,17 +1076,17 @@ const styles = StyleSheet.create({
   dayPrimaryText: {
     fontSize: fs(14),
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   daySecondaryText: {
     fontSize: fs(12.5),
-    color: '#64748B',
+    color: colors.textMuted,
     fontWeight: '500',
   },
   dayTagText: {
     fontSize: fs(11),
     fontWeight: '700',
-    color: '#D97706',
+    color: colors.warningText,
   },
   dayBadge: {
     alignSelf: 'flex-start',
@@ -1091,41 +1095,41 @@ const styles = StyleSheet.create({
     borderRadius: ms(6),
   },
   dayBadgeGreen: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: colors.successBg,
   },
   dayBadgeRed: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: colors.dangerBg,
   },
   dayBadgeTeal: {
-    backgroundColor: '#CCFBF1',
+    backgroundColor: colors.primarySoft,
   },
   dayBadgeText: {
     fontSize: fs(10.5),
     fontWeight: '700',
   },
   dayBadgeTextGreen: {
-    color: '#059669',
+    color: colors.successText,
   },
   dayBadgeTextRed: {
-    color: '#DC2626',
+    color: colors.dangerText,
   },
   dayBadgeTextTeal: {
-    color: '#0D9488',
+    color: colors.primaryLight,
   },
   dayAmount: {
     marginLeft: ms(10),
     flexShrink: 0,
     fontSize: fs(16),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   dayAmountOver: {
-    color: '#DC2626',
+    color: colors.dangerText,
   },
 
   // Export Card
   exportCard: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: ms(18),
     padding: ms(14),
     flexDirection: 'row',
@@ -1136,7 +1140,7 @@ const styles = StyleSheet.create({
     width: ms(38),
     height: ms(38),
     borderRadius: ms(12),
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1146,15 +1150,15 @@ const styles = StyleSheet.create({
   exportTitle: {
     fontSize: fs(14),
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: ms(2),
   },
   exportSubtitle: {
     fontSize: fs(11.5),
-    color: '#64748B',
+    color: colors.textMuted,
   },
   shareBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     paddingHorizontal: ms(16),
     paddingVertical: ms(8),
     borderRadius: ms(14),
@@ -1167,13 +1171,13 @@ const styles = StyleSheet.create({
   shareBtnText: {
     fontSize: fs(13),
     fontWeight: '700',
-    color: '#075246',
+    color: colors.primary,
   },
 
   // Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: ms(24),
@@ -1182,7 +1186,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 440,
     maxHeight: '85%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: ms(20),
     padding: ms(20),
     shadowColor: '#000',
@@ -1194,7 +1198,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: fs(18),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: ms(14),
   },
   modalOption: {
@@ -1203,20 +1207,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: ms(14),
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: colors.borderSubtle,
   },
   modalOptionSelected: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: ms(8),
     paddingHorizontal: ms(8),
   },
   modalOptionText: {
     fontSize: fs(15),
     fontWeight: '600',
-    color: '#334155',
+    color: colors.textSecondary,
   },
   modalOptionTextSelected: {
-    color: '#075246',
+    color: colors.primary,
     fontWeight: '800',
   },
 });
