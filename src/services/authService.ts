@@ -20,7 +20,21 @@ import { Platform } from 'react-native';
 import { auth } from './firebase';
 
 export function getAuthErrorMessage(error: unknown): string {
-    const code = (error as { code?: string })?.code;
+    const err = error as {
+        code?: string;
+        message?: string;
+        customData?: { message?: string; _serverResponse?: unknown };
+    };
+    const code = err?.code;
+
+    if (__DEV__) {
+        console.error('[Auth Error Raw]', {
+            code,
+            message: err?.message,
+            customData: err?.customData,
+        });
+    }
+
     switch (code) {
         case 'auth/invalid-email':
             return 'Please enter a valid email address.';
@@ -36,8 +50,12 @@ export function getAuthErrorMessage(error: unknown): string {
             return 'Password should be at least 6 characters.';
         case 'auth/too-many-requests':
             return 'Too many attempts. Please try again later.';
-        case 'auth/network-request-failed':
-            return 'Network error. Please check your internet connection.';
+        case 'auth/network-request-failed': {
+            const detail = err?.customData?.message;
+            return __DEV__ && detail
+                ? `Network error (${detail}). Check device/simulator internet or DNS.`
+                : 'Network error. Please check your internet connection.';
+        }
         case 'auth/operation-not-allowed':
             return 'This sign-in method is not enabled in Firebase Console.';
         default:

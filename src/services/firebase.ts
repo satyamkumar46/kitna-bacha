@@ -3,7 +3,7 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import { Auth, getAuth, initializeAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { Firestore, getFirestore, initializeFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -14,6 +14,12 @@ const firebaseConfig = {
   messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
+
+if (__DEV__ && (!firebaseConfig.apiKey || !firebaseConfig.projectId)) {
+  console.warn(
+    '[Firebase] Missing EXPO_PUBLIC_FIREBASE_* env vars. Restart Metro with `npx expo start -c`.'
+  );
+}
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
@@ -42,9 +48,22 @@ function createAuth(): Auth {
   return getAuth(app);
 }
 
+function createDb(): Firestore {
+  if (Platform.OS === 'web') {
+    return getFirestore(app);
+  }
+  try {
+    return initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+    });
+  } catch {
+    return getFirestore(app);
+  }
+}
+
 export const auth = createAuth();
 
-export const db = getFirestore(app);
+export const db = createDb();
 
 GoogleSignin.configure({
   webClientId: process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID,
