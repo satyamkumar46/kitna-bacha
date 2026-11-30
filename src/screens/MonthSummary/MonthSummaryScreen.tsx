@@ -1,3 +1,4 @@
+import { showAlert } from '@/components/AlertModal';
 import {
   calculateCategoryBreakdown,
   calculateRecentDaysSummary,
@@ -11,7 +12,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
@@ -300,22 +300,28 @@ export default function MonthSummaryScreen() {
           csvContent,
       });
     } catch {
-      Alert.alert('Export Sheet', 'CSV export ready for download.');
+      showAlert({
+        title: 'Export Sheet',
+        message: 'CSV export ready for download.',
+        type: 'info',
+      });
     }
   };
 
   const handleDayPress = (day: RecentDaySummary) => {
     if (day.items && day.items.length > 0) {
-      Alert.alert(
-        `${day.dayLabel} (${day.subLabel}) • ${currency}${day.amount}`,
-        day.items.join('\n'),
-        [{ text: 'Close', style: 'cancel' }]
-      );
+      showAlert({
+        title: `${day.dayLabel} (${day.subLabel}) • ${currency}${day.amount}`,
+        message: day.items.join('\n'),
+        type: 'info',
+        buttons: [{ text: 'Close', style: 'default' }],
+      });
     } else {
-      Alert.alert(
-        `${day.dayLabel} (${day.subLabel})`,
-        `Total spent on this day: ${currency}${day.amount} (${day.badgeText})`
-      );
+      showAlert({
+        title: `${day.dayLabel} (${day.subLabel})`,
+        message: `Total spent on this day: ${currency}${day.amount} (${day.badgeText})`,
+        type: 'info',
+      });
     }
   };
 

@@ -1,3 +1,4 @@
+import { showAlert } from '@/components/AlertModal';
 import { useAppNavigation } from '@/navigation';
 import { calculateExpenseProjection, calculateMonthStats } from '@/services/calculations/calculation';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -7,7 +8,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -282,7 +282,11 @@ export default function AddExpenseScreen() {
   // Save Expense to Redux
   const handleSaveExpense = () => {
     if (parsedAmount <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter an expense amount greater than 0.');
+      showAlert({
+        title: 'Invalid Amount',
+        message: 'Please enter an expense amount greater than 0.',
+        type: 'warning',
+      });
       return;
     }
 
@@ -300,10 +304,12 @@ export default function AddExpenseScreen() {
       })
     );
 
-    Alert.alert(
-      'Expense Saved! 🎉',
-      `Added ${currency}${parsedAmount} for ${selectedCategoryObj.label}.\nDaily balance updated.`,
-      [
+    showAlert({
+      title: 'Expense Saved!',
+      message: `Added ${currency}${parsedAmount} for ${selectedCategoryObj.label}.\nDaily balance updated.`,
+      type: 'success',
+      cancelable: false,
+      buttons: [
         {
           text: 'Done',
           onPress: () => {
@@ -314,8 +320,8 @@ export default function AddExpenseScreen() {
             }
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const renderCategoryIcon = (

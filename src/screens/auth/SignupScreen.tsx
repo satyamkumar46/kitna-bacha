@@ -1,3 +1,4 @@
+import { showAlert } from '@/components/AlertModal';
 import { useAppNavigation } from '@/navigation';
 import { googleSignin, signUpWithEmail } from '@/services/authService';
 import { hydrateUserSession } from '@/store';
@@ -6,7 +7,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -40,18 +40,30 @@ export default function SignupScreen() {
 
   const handleSignUp = async () => {
     if (!fullName.trim() || !email.trim() || !password) {
-      Alert.alert('Missing Details', 'Please enter your full name, email, and password.');
+      showAlert({
+        title: 'Missing Details',
+        message: 'Please enter your full name, email, and password.',
+        type: 'warning',
+      });
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      showAlert({
+        title: 'Invalid Email',
+        message: 'Please enter a valid email address.',
+        type: 'warning',
+      });
       return;
     }
 
     if (password.length < 8) {
-      Alert.alert('Weak Password', 'Password must be at least 8 characters long.');
+      showAlert({
+        title: 'Weak Password',
+        message: 'Password must be at least 8 characters long.',
+        type: 'warning',
+      });
       return;
     }
 
@@ -77,7 +89,11 @@ export default function SignupScreen() {
       });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to create account.';
-      Alert.alert('Sign Up Failed', message);
+      showAlert({
+        title: 'Sign Up Failed',
+        message,
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -102,7 +118,11 @@ export default function SignupScreen() {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Google Sign-In failed.';
       if (!message.toLowerCase().includes('cancelled')) {
-        Alert.alert('Google Sign-In Failed', message);
+        showAlert({
+          title: 'Google Sign-In Failed',
+          message,
+          type: 'error',
+        });
       }
     } finally {
       setGoogleLoading(false);

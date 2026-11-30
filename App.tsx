@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
+import { AlertProvider } from '@/components/AlertModal';
 import { RootNavigator } from '@/navigation';
 import { store } from '@/store';
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
@@ -39,9 +40,11 @@ export default function App() {
   return (
     <Provider store={store}>
       <ThemeProvider>
-        <SafeAreaProvider>
-          <AppShell />
-        </SafeAreaProvider>
+        <AlertProvider>
+          <SafeAreaProvider>
+            <AppShell />
+          </SafeAreaProvider>
+        </AlertProvider>
       </ThemeProvider>
     </Provider>
   );

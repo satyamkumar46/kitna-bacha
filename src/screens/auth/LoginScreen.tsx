@@ -1,3 +1,4 @@
+import { showAlert } from '@/components/AlertModal';
 import { useAppNavigation } from '@/navigation';
 import { googleSignin, signInWithEmail } from '@/services/authService';
 import { hydrateUserSession } from '@/store';
@@ -5,7 +6,6 @@ import Feather from '@expo/vector-icons/Feather';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -43,7 +43,11 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      Alert.alert('Missing Details', 'Please enter your email and password.');
+      showAlert({
+        title: 'Missing Details',
+        message: 'Please enter your email and password.',
+        type: 'warning',
+      });
       return;
     }
 
@@ -59,7 +63,11 @@ export default function LoginScreen() {
       navigateAfterAuth(isSetupCompleted);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to log in.';
-      Alert.alert('Login Failed', message);
+      showAlert({
+        title: 'Login Failed',
+        message,
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -79,7 +87,11 @@ export default function LoginScreen() {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Google Sign-In failed.';
       if (!message.toLowerCase().includes('cancelled')) {
-        Alert.alert('Google Sign-In Failed', message);
+        showAlert({
+          title: 'Google Sign-In Failed',
+          message,
+          type: 'error',
+        });
       }
     } finally {
       setGoogleLoading(false);

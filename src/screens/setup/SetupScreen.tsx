@@ -1,3 +1,4 @@
+import { showAlert } from '@/components/AlertModal';
 import { useAppNavigation } from '@/navigation';
 import { useAppDispatch } from '@/store/hooks';
 import { setMonthlyBudget } from '@/store/Slice/budgetSlice';
@@ -5,7 +6,6 @@ import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useMemo, useState } from 'react';
 import {
-    Alert,
     KeyboardAvoidingView,
     PixelRatio,
     Platform,
@@ -46,15 +46,20 @@ export default function SetupScreen() {
         const amount = Number(pocketMoney.trim());
 
         if (pocketMoney.trim() === '') {
-            Alert.alert("Missing Pocket Money", "Please add your pocket money before starting")
+            showAlert({
+                title: 'Missing Pocket Money',
+                message: 'Please add your pocket money before starting.',
+                type: 'warning',
+            });
             return;
         }
 
         if (!Number.isFinite(amount) || amount <= 0) {
-            Alert.alert(
-                'Invalid Amount',
-                'Please enter an amount greater than ₹ 0.'
-            );
+            showAlert({
+                title: 'Invalid Amount',
+                message: 'Please enter an amount greater than ₹ 0.',
+                type: 'warning',
+            });
             return;
         }
 

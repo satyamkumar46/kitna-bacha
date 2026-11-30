@@ -1,3 +1,4 @@
+import { showAlert } from '@/components/AlertModal';
 import OwlFloatingButton from '@/components/OwlFloatingButton';
 import { useAppNavigation } from '@/navigation';
 import { signOutUser } from '@/services/authService';
@@ -9,7 +10,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -168,26 +168,31 @@ export default function HomeScreen() {
 
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await signOutUser();
-          } catch (error) {
-            console.warn('Sign out error:', error);
-          } finally {
-            clearActiveSession();
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'Login' }],
-            });
-          }
+    showAlert({
+      title: 'Sign Out',
+      message: 'Are you sure you want to sign out?',
+      type: 'warning',
+      buttons: [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign Out',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await signOutUser();
+            } catch (error) {
+              console.warn('Sign out error:', error);
+            } finally {
+              clearActiveSession();
+              navigation.reset({
+                index: 0,
+                routes: [{ name: 'Login' }],
+              });
+            }
+          },
         },
-      },
-    ]);
+      ],
+    });
   };
 
   return (
