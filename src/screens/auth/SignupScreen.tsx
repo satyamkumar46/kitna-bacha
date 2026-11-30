@@ -19,7 +19,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { createUserProfile } from '@/services/userService';
 import { AppColors } from '@/theme/colors';
 import { fs, MAX_CONTENT_WIDTH, ms, useResponsive } from '@/theme/responsive';
 import { useTheme } from '@/theme/ThemeContext';
@@ -64,14 +63,6 @@ export default function SignupScreen() {
         fullName,
       });
 
-      await createUserProfile({
-        uid: user.uid,
-        fullName: fullName.trim(),
-        email: user.email || email.trim(),
-        collegeName: collegeName.trim(),
-        photoURL: user.photoURL || '',
-      })
-
       const isSetupCompleted = await hydrateUserSession({
         uid: user.uid,
         fullName: fullName.trim(),
@@ -96,14 +87,6 @@ export default function SignupScreen() {
     try {
       setGoogleLoading(true);
       const user = await googleSignin();
-
-      await createUserProfile({
-        uid: user.uid,
-        fullName: user.displayName || user.email?.split('@')[0] || 'Student',
-        email: user.email || '',
-        collegeName: collegeName.trim(),
-        photoURL: user.photoURL || '',
-      });
 
       const isSetupCompleted = await hydrateUserSession({
         uid: user.uid,

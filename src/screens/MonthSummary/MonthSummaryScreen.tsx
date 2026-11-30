@@ -35,6 +35,13 @@ interface MonthOption {
   monthIndex: number; // 0-11
 }
 
+const MONTH_SHORT_NAMES = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+const MIN_CALENDAR_YEAR = 1990;
+
 export default function MonthSummaryScreen() {
   const { maxContentWidth } = useResponsive();
   const { colors, isDark } = useTheme();
@@ -44,44 +51,76 @@ export default function MonthSummaryScreen() {
 
   const { monthlyAllowance = 0, savingsTarget = 0, currency = '₹' } = budget;
 
-  // Generate available months (current month + 5 previous months)
-  const availableMonths: MonthOption[] = useMemo(() => {
-    const list: MonthOption[] = [];
-    const now = new Date();
+  // Current date context
+  const today = useMemo(() => new Date(), []);
+  const currentYear = today.getFullYear();
+  const currentMonthIndex = today.getMonth();
 
-    for (let i = 0; i < 6; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const year = d.getFullYear();
-      const monthIndex = d.getMonth();
-      const monthName = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      const label = d.toLocaleDateString('en-US', { month: 'short' }) + " '" + year.toString().slice(-2);
-      list.push({
-        id: `${year}-${monthIndex}`,
-        label,
-        monthName,
-        year,
-        monthIndex,
-      });
-    }
-
-    return list;
-  }, []);
-
-  const [selectedMonthId, setSelectedMonthId] = useState<string>(
-    availableMonths[0]?.id || `${new Date().getFullYear()}-${new Date().getMonth()}`
-  );
+  // Calendar selection state (supports any year & month)
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedMonthIndex, setSelectedMonthIndex] = useState<number>(currentMonthIndex);
+  const [pickerYear, setPickerYear] = useState<number>(currentYear);
+  const [calendarView, setCalendarView] = useState<'months' | 'years'>('months');
   const [isMonthPickerVisible, setIsMonthPickerVisible] = useState<boolean>(false);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string | null>(null);
 
-  // Selected month metadata
-  const selectedMonth = useMemo(() => {
-    return availableMonths.find((m) => m.id === selectedMonthId) || availableMonths[0];
-  }, [availableMonths, selectedMonthId]);
+  // All selectable years (currentYear + 10 down to MIN_CALENDAR_YEAR, plus any transaction year outside range)
+  const allYears = useMemo(() => {
+    let minY = MIN_CALENDAR_YEAR;
+    let maxY = currentYear + 10;
+    for (const t of transactions) {
+      const y = new Date(t.date).getFullYear();
+      if (!isNaN(y)) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    const years: number[] = [];
+    for (let y = maxY; y >= minY; y--) {
+      years.push(y);
+    }
+    return years;
+  }, [currentYear, transactions]);
 
-  // Current date context
-  const today = useMemo(() => new Date(), []);
+  // Fast lookup of years & year-months that have recorded transactions (for calendar dots)
+  const { yearsWithData, monthsWithData } = useMemo(() => {
+    const ySet = new Set<number>();
+    const mSet = new Set<string>();
+    for (const t of transactions) {
+      const d = new Date(t.date);
+      if (!isNaN(d.getTime())) {
+        ySet.add(d.getFullYear());
+        mSet.add(`${d.getFullYear()}-${d.getMonth()}`);
+      }
+    }
+    return { yearsWithData: ySet, monthsWithData: mSet };
+  }, [transactions]);
+
+  // Selected month metadata
+  const selectedMonth: MonthOption = useMemo(() => {
+    const d = new Date(selectedYear, selectedMonthIndex, 1);
+    const monthName = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const label = `${MONTH_SHORT_NAMES[selectedMonthIndex]} '${selectedYear.toString().slice(-2)}`;
+    return {
+      id: `${selectedYear}-${selectedMonthIndex}`,
+      label,
+      monthName,
+      year: selectedYear,
+      monthIndex: selectedMonthIndex,
+    };
+  }, [selectedYear, selectedMonthIndex]);
+
   const isCurrentMonth =
-    selectedMonth.year === today.getFullYear() && selectedMonth.monthIndex === today.getMonth();
+    selectedMonth.year === currentYear && selectedMonth.monthIndex === currentMonthIndex;
+  const isFutureMonth =
+    selectedMonth.year > currentYear ||
+    (selectedMonth.year === currentYear && selectedMonth.monthIndex > currentMonthIndex);
+
+  const openCalendar = () => {
+    setPickerYear(selectedYear);
+    setCalendarView('months');
+    setIsMonthPickerVisible(true);
+  };
 
   // Days in selected month
   const daysInMonth = useMemo(() => {
@@ -296,7 +335,11 @@ export default function MonthSummaryScreen() {
               <Text style={styles.headerSubtitleMonth}>{selectedMonth.monthName} </Text>
               <Text style={styles.headerSubtitleBullet}>• </Text>
               <Text style={styles.headerSubtitleDays}>
-                {isCurrentMonth ? `${daysRemaining} days remaining` : 'Completed month'}
+                {isCurrentMonth
+                  ? `${daysRemaining} days remaining`
+                  : isFutureMonth
+                    ? 'Upcoming month'
+                    : 'Completed month'}
               </Text>
             </View>
           </View>
@@ -305,7 +348,7 @@ export default function MonthSummaryScreen() {
           <TouchableOpacity
             style={styles.monthPill}
             activeOpacity={0.75}
-            onPress={() => setIsMonthPickerVisible(true)}
+            onPress={openCalendar}
           >
             <Ionicons name="calendar-outline" size={ms(14)} color="#0284C7" />
             <Text style={styles.monthPillText} numberOfLines={1}>
@@ -597,7 +640,7 @@ export default function MonthSummaryScreen() {
         </View>
       </ScrollView>
 
-      {/* Month Picker Modal */}
+      {/* Full Year & Month Calendar Modal */}
       <Modal
         visible={isMonthPickerVisible}
         transparent
@@ -608,37 +651,170 @@ export default function MonthSummaryScreen() {
           <View style={styles.modalOverlay}>
             <TouchableWithoutFeedback>
               <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Select Month</Text>
-                <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
-                {availableMonths.map((m) => {
-                  const isSelected = selectedMonthId === m.id;
-                  return (
-                    <TouchableOpacity
-                      key={m.id}
+                {/* Modal Top Header */}
+                <View style={styles.calendarTopHeader}>
+                  <Text style={styles.modalTitle}>
+                    {calendarView === 'years' ? 'Select Year' : 'Select Month & Year'}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.todayChip}
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setSelectedYear(currentYear);
+                      setSelectedMonthIndex(currentMonthIndex);
+                      setPickerYear(currentYear);
+                      setCalendarView('months');
+                      setIsMonthPickerVisible(false);
+                    }}
+                  >
+                    <Text style={styles.todayChipText}>Today</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Year Navigation Bar */}
+                <View style={styles.yearNavBar}>
+                  <TouchableOpacity
+                    style={styles.yearNavBtn}
+                    activeOpacity={0.7}
+                    onPress={() => setPickerYear((y) => Math.max(MIN_CALENDAR_YEAR, y - 1))}
+                    disabled={calendarView === 'years'}
+                  >
+                    <Feather
+                      name="chevron-left"
+                      size={ms(18)}
+                      color={calendarView === 'years' ? colors.textSubtle : colors.textPrimary}
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.yearSelectorPill,
+                      calendarView === 'years' && styles.yearSelectorPillActive,
+                    ]}
+                    activeOpacity={0.75}
+                    onPress={() =>
+                      setCalendarView((prev) => (prev === 'months' ? 'years' : 'months'))
+                    }
+                  >
+                    <Text
                       style={[
-                        styles.modalOption,
-                        isSelected && styles.modalOptionSelected,
+                        styles.yearSelectorText,
+                        calendarView === 'years' && styles.yearSelectorTextActive,
                       ]}
-                      onPress={() => {
-                        setSelectedMonthId(m.id);
-                        setIsMonthPickerVisible(false);
-                      }}
                     >
-                      <Text
-                        style={[
-                          styles.modalOptionText,
-                          isSelected && styles.modalOptionTextSelected,
-                        ]}
-                      >
-                        {m.monthName} ({m.label})
-                      </Text>
-                      {isSelected && (
-                        <Ionicons name="checkmark" size={ms(18)} color={colors.primary} />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-                </ScrollView>
+                      {pickerYear}
+                    </Text>
+                    <Feather
+                      name={calendarView === 'years' ? 'chevron-up' : 'chevron-down'}
+                      size={ms(16)}
+                      color={calendarView === 'years' ? colors.onPrimary : colors.primary}
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.yearNavBtn}
+                    activeOpacity={0.7}
+                    onPress={() => setPickerYear((y) => Math.min(currentYear + 10, y + 1))}
+                    disabled={calendarView === 'years'}
+                  >
+                    <Feather
+                      name="chevron-right"
+                      size={ms(18)}
+                      color={calendarView === 'years' ? colors.textSubtle : colors.textPrimary}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {calendarView === 'years' ? (
+                  /* All Years Scrollable Grid */
+                  <ScrollView
+                    style={styles.yearsScroll}
+                    contentContainerStyle={styles.calendarGrid}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {allYears.map((yr) => {
+                      const isYearSelected = yr === pickerYear;
+                      const isThisYear = yr === currentYear;
+                      const hasData = yearsWithData.has(yr);
+                      return (
+                        <TouchableOpacity
+                          key={yr}
+                          style={[
+                            styles.calendarCell,
+                            isThisYear && !isYearSelected && styles.calendarCellCurrent,
+                            isYearSelected && styles.calendarCellSelected,
+                          ]}
+                          activeOpacity={0.75}
+                          onPress={() => {
+                            setPickerYear(yr);
+                            setCalendarView('months');
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.calendarCellText,
+                              isYearSelected && styles.calendarCellTextSelected,
+                            ]}
+                          >
+                            {yr}
+                          </Text>
+                          {hasData && (
+                            <View
+                              style={[
+                                styles.calendarDataDot,
+                                isYearSelected && styles.calendarDataDotSelected,
+                              ]}
+                            />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                ) : (
+                  /* 12-Month Grid for Selected Year */
+                  <View style={styles.calendarGrid}>
+                    {MONTH_SHORT_NAMES.map((mName, idx) => {
+                      const isSelected =
+                        pickerYear === selectedYear && idx === selectedMonthIndex;
+                      const isTodayMonth =
+                        pickerYear === currentYear && idx === currentMonthIndex;
+                      const hasData = monthsWithData.has(`${pickerYear}-${idx}`);
+                      return (
+                        <TouchableOpacity
+                          key={mName}
+                          style={[
+                            styles.calendarCell,
+                            isTodayMonth && !isSelected && styles.calendarCellCurrent,
+                            isSelected && styles.calendarCellSelected,
+                          ]}
+                          activeOpacity={0.75}
+                          onPress={() => {
+                            setSelectedYear(pickerYear);
+                            setSelectedMonthIndex(idx);
+                            setIsMonthPickerVisible(false);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.calendarCellText,
+                              isSelected && styles.calendarCellTextSelected,
+                            ]}
+                          >
+                            {mName}
+                          </Text>
+                          {hasData && (
+                            <View
+                              style={[
+                                styles.calendarDataDot,
+                                isSelected && styles.calendarDataDotSelected,
+                              ]}
+                            />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -1196,31 +1372,109 @@ const createStyles = (colors: AppColors, isDark: boolean) => StyleSheet.create({
     elevation: 5,
   },
   modalTitle: {
-    fontSize: fs(18),
+    fontSize: fs(17),
     fontWeight: '800',
     color: colors.textPrimary,
-    marginBottom: ms(14),
   },
-  modalOption: {
+  calendarTopHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: ms(14),
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    marginBottom: ms(14),
   },
-  modalOptionSelected: {
+  todayChip: {
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: ms(12),
+    paddingVertical: ms(6),
+    borderRadius: ms(12),
+  },
+  todayChipText: {
+    fontSize: fs(12.5),
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  yearNavBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: ms(16),
     backgroundColor: colors.surfaceSecondary,
-    borderRadius: ms(8),
-    paddingHorizontal: ms(8),
+    borderRadius: ms(14),
+    padding: ms(6),
   },
-  modalOptionText: {
+  yearNavBtn: {
+    width: ms(36),
+    height: ms(36),
+    borderRadius: ms(10),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  yearSelectorPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ms(6),
+    paddingHorizontal: ms(14),
+    paddingVertical: ms(7),
+    borderRadius: ms(10),
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  yearSelectorPillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  yearSelectorText: {
     fontSize: fs(15),
-    fontWeight: '600',
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  yearSelectorTextActive: {
+    color: colors.onPrimary,
+  },
+  yearsScroll: {
+    maxHeight: ms(260),
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: ms(10),
+  },
+  calendarCell: {
+    width: '31%',
+    paddingVertical: ms(13),
+    borderRadius: ms(12),
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  calendarCellCurrent: {
+    borderColor: colors.primary,
+  },
+  calendarCellSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  calendarCellText: {
+    fontSize: fs(14),
+    fontWeight: '700',
     color: colors.textSecondary,
   },
-  modalOptionTextSelected: {
-    color: colors.primary,
+  calendarCellTextSelected: {
+    color: colors.onPrimary,
     fontWeight: '800',
+  },
+  calendarDataDot: {
+    width: ms(5),
+    height: ms(5),
+    borderRadius: ms(2.5),
+    backgroundColor: colors.primary,
+    marginTop: ms(4),
+  },
+  calendarDataDotSelected: {
+    backgroundColor: colors.onPrimary,
   },
 });

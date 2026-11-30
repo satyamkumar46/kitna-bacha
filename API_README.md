@@ -26,13 +26,12 @@ EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID=your_oauth_web_client_id.apps.googleuserconte
 
 **File:** `src/services/firebase.ts`
 
-Initializes the Firebase App, persistent Auth, Firestore, and native Google Sign-In.
+Initializes the Firebase App, persistent Auth, and native Google Sign-In.
 
 | Export | Type | Description |
 | --- | --- | --- |
 | `default` (`app`) | `FirebaseApp` | Singleton Firebase app instance (`getApps().length ? getApp() : initializeApp(...)`). |
 | `auth` | `Auth` | Firebase Auth initialized with `getReactNativePersistence(AsyncStorage)` on iOS/Android (falls back to `getAuth(app)` on Web/Fast Refresh). |
-| `db` | `Firestore` | Firestore initialized with `experimentalForceLongPolling: true` on native platforms for stable React Native connectivity. |
 
 Also calls `GoogleSignin.configure({ webClientId, offlineAccess: false })`.
 
@@ -93,43 +92,7 @@ Maps Firebase error codes to user-facing messages:
 
 ---
 
-## 4. Firestore User Service
-
-**File:** `src/services/userService.ts`
-
-### `createUserProfile(userData)`
-Creates or merges a user profile document in Cloud Firestore at `users/{uid}`.
-
-- **Collection Path:** `users/{uid}`
-- **Parameters:**
-  ```ts
-  interface UserProfile {
-    uid: string;
-    fullName: string;
-    email: string;
-    collegeName?: string;
-    photoURL?: string;
-  }
-  ```
-- **Document Payload (`merge: true`):**
-  ```json
-  {
-    "uid": "string",
-    "fullName": "string",
-    "email": "string",
-    "collegeName": "string",
-    "photoURL": "string",
-    "updatedAt": "serverTimestamp()"
-  }
-  ```
-- **Returns:** `Promise<void>`
-
-### `testFirestore()` (`src/services/firestoreTest.ts`)
-Diagnostic helper that writes a test document to `users/{uid}/test` for the currently authenticated user.
-
----
-
-## 5. User-Scoped Local Storage
+## 4. User-Scoped Local Storage
 
 **File:** `src/services/userStorage.ts`
 

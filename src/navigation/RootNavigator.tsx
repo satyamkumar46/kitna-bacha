@@ -6,6 +6,7 @@ import LoginScreen from '@/screens/auth/LoginScreen';
 import SignupScreen from '@/screens/auth/SignupScreen';
 import SetupScreen from '@/screens/setup/SetupScreen';
 import AddExpenseScreen from '@/screens/AddExpense/AddExpenseScreen';
+import AIChatScreen from '@/screens/AIChat/AIChatScreen';
 import TabNavigator from './TabNavigator';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -32,6 +33,11 @@ export default function RootNavigator() {
       <Stack.Screen
         name="AddExpense"
         component={AddExpenseScreen}
+        options={{ animation: 'slide_from_bottom' }}
+      />
+      <Stack.Screen
+        name="AIChat"
+        component={AIChatScreen}
         options={{ animation: 'slide_from_bottom' }}
       />
     </Stack.Navigator>

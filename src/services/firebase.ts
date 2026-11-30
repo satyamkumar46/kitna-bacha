@@ -3,7 +3,6 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import { Auth, getAuth, initializeAuth } from 'firebase/auth';
-import { Firestore, getFirestore, initializeFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -48,22 +47,7 @@ function createAuth(): Auth {
   return getAuth(app);
 }
 
-function createDb(): Firestore {
-  if (Platform.OS === 'web') {
-    return getFirestore(app);
-  }
-  try {
-    return initializeFirestore(app, {
-      experimentalForceLongPolling: true,
-    });
-  } catch {
-    return getFirestore(app);
-  }
-}
-
 export const auth = createAuth();
-
-export const db = createDb();
 
 GoogleSignin.configure({
   webClientId: process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID,

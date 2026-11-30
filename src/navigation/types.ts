@@ -25,6 +25,7 @@ export type RootStackParamList = {
   Home: undefined;
   Summary: undefined;
   AddExpense: undefined;
+  AIChat: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

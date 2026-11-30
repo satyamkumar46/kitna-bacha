@@ -102,6 +102,100 @@ const CATEGORY_OPTIONS: CategoryOption[] = [
   },
 ];
 
+interface MoreCategoryOption {
+  id: string;
+  label: string;
+  subtitle: string;
+  category: ExpenseCategory;
+  iconName: string;
+  iconFamily: 'MaterialCommunityIcons' | 'Ionicons' | 'Feather';
+  bgLight: string;
+  iconColor: string;
+}
+
+const MORE_CATEGORY_OPTIONS: MoreCategoryOption[] = [
+  {
+    id: 'health',
+    label: 'Health & Meds',
+    subtitle: 'Pharmacy, Doctor, Gym',
+    category: 'Health',
+    iconName: 'medkit-outline',
+    iconFamily: 'Ionicons',
+    bgLight: '#FEE2E2',
+    iconColor: '#DC2626',
+  },
+  {
+    id: 'printouts',
+    label: 'Printouts',
+    subtitle: 'Xerox, Notes, Labs',
+    category: 'Other',
+    iconName: 'printer',
+    iconFamily: 'Feather',
+    bgLight: '#E0F2FE',
+    iconColor: '#0284C7',
+  },
+  {
+    id: 'hostel',
+    label: 'Hostel & Laundry',
+    subtitle: 'Dhobi, Room, Dues',
+    category: 'Bills & Utilities',
+    iconName: 'bed-outline',
+    iconFamily: 'Ionicons',
+    bgLight: '#EEF2FF',
+    iconColor: '#4F46E5',
+  },
+  {
+    id: 'stationery',
+    label: 'Stationery',
+    subtitle: 'Pens, Notebooks, Files',
+    category: 'Shopping',
+    iconName: 'book-outline',
+    iconFamily: 'Ionicons',
+    bgLight: '#FEF3C7',
+    iconColor: '#D97706',
+  },
+  {
+    id: 'subscriptions',
+    label: 'Subscriptions',
+    subtitle: 'Spotify, OTT, AI tools',
+    category: 'Entertainment',
+    iconName: 'repeat',
+    iconFamily: 'Feather',
+    bgLight: '#F3E8FF',
+    iconColor: '#9333EA',
+  },
+  {
+    id: 'gifts',
+    label: 'Gifts & Treats',
+    subtitle: 'Birthdays, Celebrations',
+    category: 'Other',
+    iconName: 'gift',
+    iconFamily: 'Feather',
+    bgLight: '#FCE7F3',
+    iconColor: '#DB2777',
+  },
+  {
+    id: 'grooming',
+    label: 'Grooming',
+    subtitle: 'Haircut, Skincare',
+    category: 'Health',
+    iconName: 'content-cut',
+    iconFamily: 'MaterialCommunityIcons',
+    bgLight: '#CCFBF1',
+    iconColor: '#0D9488',
+  },
+  {
+    id: 'misc',
+    label: 'General Misc',
+    subtitle: 'Anything else',
+    category: 'Other',
+    iconName: 'shape-outline',
+    iconFamily: 'MaterialCommunityIcons',
+    bgLight: '#F1F5F9',
+    iconColor: '#475569',
+  },
+];
+
 const PAYMENT_MODES: { key: PaymentMode; label: string; icon: string }[] = [
   { key: 'UPI', label: 'UPI', icon: 'flash' },
   { key: 'Cash', label: 'Cash', icon: 'cash' },
@@ -125,6 +219,8 @@ export default function AddExpenseScreen() {
   // Form State
   const [amount, setAmount] = useState<string>('0');
   const [selectedCategoryKey, setSelectedCategoryKey] = useState<CategoryKey>('food');
+  const [selectedOtherOption, setSelectedOtherOption] = useState<MoreCategoryOption | null>(null);
+  const [isOtherModalVisible, setIsOtherModalVisible] = useState(false);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [note, setNote] = useState<string>('');
 
@@ -146,8 +242,21 @@ export default function AddExpenseScreen() {
   }, [dailyBudget, monthStats.todaySpent, parsedAmount]);
 
   const selectedCategoryObj = useMemo(() => {
-    return CATEGORY_OPTIONS.find((c) => c.key === selectedCategoryKey) || CATEGORY_OPTIONS[0];
-  }, [selectedCategoryKey]);
+    const base = CATEGORY_OPTIONS.find((c) => c.key === selectedCategoryKey) || CATEGORY_OPTIONS[0];
+    if (base.key === 'other' && selectedOtherOption) {
+      return {
+        ...base,
+        label: selectedOtherOption.label,
+        subtitle: selectedOtherOption.subtitle,
+        category: selectedOtherOption.category,
+        iconName: selectedOtherOption.iconName,
+        iconFamily: selectedOtherOption.iconFamily,
+        bgLight: selectedOtherOption.bgLight,
+        iconColor: selectedOtherOption.iconColor,
+      };
+    }
+    return base;
+  }, [selectedCategoryKey, selectedOtherOption]);
 
   // Handle Quick Add (+₹20, +₹50, +₹100)
   const handleQuickAdd = (value: number) => {
@@ -209,7 +318,10 @@ export default function AddExpenseScreen() {
     );
   };
 
-  const renderCategoryIcon = (option: CategoryOption, isSelected: boolean) => {
+  const renderCategoryIcon = (
+    option: Pick<CategoryOption, 'iconName' | 'iconFamily' | 'iconColor'>,
+    isSelected: boolean
+  ) => {
     const iconColor = isSelected ? '#FFFFFF' : option.iconColor;
     if (option.iconFamily === 'Ionicons') {
       return <Ionicons name={option.iconName as any} size={ms(22)} color={iconColor} />;
@@ -349,6 +461,18 @@ export default function AddExpenseScreen() {
             <View style={styles.gridContainer}>
               {CATEGORY_OPTIONS.map((item) => {
                 const isSelected = selectedCategoryKey === item.key;
+                const displayItem =
+                  item.key === 'other' && selectedOtherOption
+                    ? {
+                        ...item,
+                        label: selectedOtherOption.label,
+                        subtitle: selectedOtherOption.subtitle,
+                        iconName: selectedOtherOption.iconName,
+                        iconFamily: selectedOtherOption.iconFamily,
+                        bgLight: selectedOtherOption.bgLight,
+                        iconColor: selectedOtherOption.iconColor,
+                      }
+                    : item;
                 return (
                   <TouchableOpacity
                     key={item.key}
@@ -358,28 +482,34 @@ export default function AddExpenseScreen() {
                       isSelected && styles.categoryCardSelected,
                     ]}
                     activeOpacity={0.8}
-                    onPress={() => setSelectedCategoryKey(item.key)}
+                    onPress={() => {
+                      if (item.key === 'other') {
+                        setIsOtherModalVisible(true);
+                      } else {
+                        setSelectedCategoryKey(item.key);
+                      }
+                    }}
                   >
                     <View
                       style={[
                         styles.categoryIconBox,
-                        { backgroundColor: isDark ? colors.surfaceSecondary : item.bgLight },
+                        { backgroundColor: isDark ? colors.surfaceSecondary : displayItem.bgLight },
                         isSelected && styles.categoryIconBoxSelected,
                       ]}
                     >
-                      {renderCategoryIcon(item, isSelected)}
+                      {renderCategoryIcon(displayItem, isSelected)}
                     </View>
                     <Text
                       numberOfLines={1}
                       style={[styles.categoryTitle, isSelected && styles.categoryTitleSelected]}
                     >
-                      {item.label}
+                      {displayItem.label}
                     </Text>
                     <Text
                       numberOfLines={1}
                       style={[styles.categoryMeta, isSelected && styles.categoryMetaSelected]}
                     >
-                      {item.subtitle}
+                      {displayItem.subtitle}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -563,6 +693,100 @@ export default function AddExpenseScreen() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* More Categories Modal (opened when pressing Other) */}
+      <Modal
+        visible={isOtherModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsOtherModalVisible(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setIsOtherModalVisible(false)}>
+          <View style={styles.modalBackdrop}>
+            <TouchableWithoutFeedback>
+              <View style={styles.modalContent}>
+                <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+                  <View style={styles.moreModalHeaderRow}>
+                    <View style={styles.modalHeader}>
+                      <View style={styles.modalIconWrap}>
+                        <MaterialCommunityIcons
+                          name="shape-outline"
+                          size={ms(20)}
+                          color={colors.primary}
+                        />
+                      </View>
+                      <Text style={styles.modalTitle} numberOfLines={1}>
+                        More Categories
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setIsOtherModalVisible(false)}
+                      style={styles.moreModalCloseBtn}
+                      activeOpacity={0.7}
+                    >
+                      <Feather name="x" size={ms(18)} color={colors.iconMuted} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.modalSubtitle}>
+                    Pick a specific category for this expense.
+                  </Text>
+
+                  <View style={styles.moreGrid}>
+                    {MORE_CATEGORY_OPTIONS.map((opt) => {
+                      const isPicked =
+                        selectedCategoryKey === 'other' && selectedOtherOption?.id === opt.id;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          style={[
+                            styles.moreOptionCard,
+                            isPicked && styles.moreOptionCardSelected,
+                          ]}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setSelectedOtherOption(opt);
+                            setSelectedCategoryKey('other');
+                            setIsOtherModalVisible(false);
+                          }}
+                        >
+                          <View
+                            style={[
+                              styles.moreOptionIconBox,
+                              { backgroundColor: isDark ? colors.surface : opt.bgLight },
+                              isPicked && styles.categoryIconBoxSelected,
+                            ]}
+                          >
+                            {renderCategoryIcon(opt, isPicked)}
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.moreOptionTitle,
+                              isPicked && styles.categoryTitleSelected,
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.moreOptionMeta,
+                              isPicked && styles.categoryMetaSelected,
+                            ]}
+                          >
+                            {opt.subtitle}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
 
       {/* Bill Split with Friends Modal */}
       <Modal
@@ -1177,6 +1401,51 @@ const createStyles = (colors: AppColors, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     gap: ms(10),
     marginBottom: ms(6),
+  },
+  moreModalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  moreModalCloseBtn: {
+    padding: ms(4),
+    marginBottom: ms(6),
+  },
+  moreGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: ms(10),
+  },
+  moreOptionCard: {
+    width: '48.5%',
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: ms(14),
+    padding: ms(12),
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  moreOptionCardSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primaryBorder,
+  },
+  moreOptionIconBox: {
+    width: ms(36),
+    height: ms(36),
+    borderRadius: ms(10),
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: ms(8),
+  },
+  moreOptionTitle: {
+    fontSize: fs(13.5),
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: ms(2),
+  },
+  moreOptionMeta: {
+    fontSize: fs(11),
+    color: colors.textMuted,
   },
   modalIconWrap: {
     width: ms(34),
