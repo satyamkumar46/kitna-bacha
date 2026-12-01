@@ -121,7 +121,7 @@ export async function googleSignin(): Promise<User> {
         }
 
         const idToken = response.data.idToken;
-        
+
         if (!idToken) {
             throw new Error('Google ID token was not returned. Check your Web Client ID.');
         }
@@ -161,4 +161,18 @@ export async function signOutUser(): Promise<void> {
 
 export function subscribeToAuthChanges(callback: (user: User | null) => void): Unsubscribe {
     return onAuthStateChanged(auth, callback);
+}
+
+/**
+ * Returns the current user's Firebase ID token.
+ * Firebase automatically refreshes the token when necessary.
+ */
+export async function getFirebaseIdToken(): Promise<string> {
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+        throw new Error('User is not authenticated. Please log in again.');
+    }
+
+    return currentUser.getIdToken();
 }

@@ -146,6 +146,7 @@ export default function AIChatScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>(buildWelcomeMessages);
   const [inputText, setInputText] = useState('');
   const [isThinking, setIsThinking] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -155,8 +156,10 @@ export default function AIChatScreen() {
     }, 80);
   };
 
+
   const handleSend = async (customPrompt?: string) => {
     const text = (customPrompt ?? inputText).trim();
+
     if (!text || isThinking) return;
 
     const userMsg: ChatMessage = {
@@ -167,32 +170,61 @@ export default function AIChatScreen() {
     };
 
     setMessages((prev) => [...prev, userMsg]);
-    if (!customPrompt) setInputText('');
+
+    if (!customPrompt) {
+      setInputText('');
+    }
+
     setIsThinking(true);
     scrollToBottom();
 
     try {
-      // Brief natural typing delay so the thinking indicator feels responsive
       const [reply] = await Promise.all([
-        generateAIChatReply(text, {
-          firstName,
-          monthlyAllowance,
-          savingsTarget,
-          currency,
-          transactions,
-        }),
-        new Promise((r) => setTimeout(r, 650)),
+        generateAIChatReply(
+          text,
+          {
+            firstName,
+            monthlyAllowance,
+            savingsTarget,
+            currency,
+            transactions,
+          },
+          sessionId
+        ),
+        new Promise((resolve) => setTimeout(resolve, 650)),
       ]);
-      setMessages((prev) => [...prev, reply]);
+
+      setSessionId(reply.sessionId);
+
+      setMessages((prev) => [...prev, reply.message]);
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.';
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `error-${Date.now()}`,
+          role: 'assistant',
+          text: errorMessage,
+          timestamp: formatChatTime(),
+        },
+      ]);
     } finally {
       setIsThinking(false);
       scrollToBottom();
     }
   };
 
+
   const handleNewChat = () => {
-    setIsThinking(false);
+    if (isThinking) return;
+
+    setSessionId(null);
     setInputText('');
+
     setMessages([
       {
         id: `fresh-${Date.now()}`,
