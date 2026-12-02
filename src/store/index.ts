@@ -1,5 +1,6 @@
 import { loadUserData, saveUserData } from '@/services/userStorage';
 import { combineReducers, configureStore, Middleware } from '@reduxjs/toolkit';
+import analyticsReducer from "./Slice/analyticsSlice";
 import budgetReducer, { hydrateBudget, resetBudget } from './Slice/budgetSlice';
 import expenseReducer, { clearAllExpenses, fetchExpensesThunk } from './Slice/expenseSlice';
 import userReducer, { clearUser, setUserProfile } from './Slice/userSlice';
@@ -8,6 +9,7 @@ const rootReducer = combineReducers({
   user: userReducer,
   budget: budgetReducer,
   expenses: expenseReducer,
+  analytics: analyticsReducer,
 });
 
 export type RootState = ReturnType<typeof rootReducer>;

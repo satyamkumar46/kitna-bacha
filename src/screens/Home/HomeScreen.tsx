@@ -4,6 +4,7 @@ import { useAppNavigation } from '@/navigation';
 import { signOutUser } from '@/services/authService';
 import { clearActiveSession } from '@/store';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { fetchDashboardAnalyticsThunk } from '@/store/Slice/analyticsSlice';
 import {
   createExpenseThunk,
   type ExpenseCategory
@@ -14,7 +15,8 @@ import { useTheme } from '@/theme/ThemeContext';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -42,7 +44,33 @@ export default function HomeScreen() {
   const isSaving = useAppSelector((state) => state.expenses.loading);
 
   const budget = useAppSelector((state) => state.budget);
-  const { monthlyAllowance = 0, savingsTarget = 0, currency = '₹' } = budget;
+
+  // Fetch latest dashboard analytics whenever HomeScreen is focused
+  useFocusEffect(
+    useCallback(() => {
+      dispatch(fetchDashboardAnalyticsThunk())
+        .unwrap()
+        .then((result) => {
+          console.log('Dashboard fetched successfully:', result);
+        })
+        .catch((error) => {
+          console.log('Dashboard fetch failed:', error);
+        });
+    }, [dispatch])
+  );
+
+  const {
+    monthlyAllowance: localMonthlyAllowance = 0,
+    currency = '₹',
+  } = budget;
+
+  const dashboard = useAppSelector(
+    (state) => state.analytics.dashboard
+  );
+
+  const analyticsLoading = useAppSelector(
+    (state) => state.analytics.loading
+  );
 
   const transactions = useAppSelector((state) => state.expenses.transactions);
 
@@ -55,47 +83,108 @@ export default function HomeScreen() {
 
   // Dynamic Date Calculations
   const today = new Date();
-  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  const currentDay = today.getDate();
-  const daysRemaining = Math.max(1, daysInMonth - currentDay + 1);
+
   const formattedDate = today.toLocaleDateString('en-US', {
     weekday: 'long',
     day: 'numeric',
     month: 'short',
   });
 
-  // Slice-based Expense Calculations
-  const currentMonth = today.getMonth();
-  const currentYear = today.getFullYear();
+  // Today's date for displaying expense records
   const todayDateStr = today.toDateString();
 
-  // Today's Transactions
+
+
+  // Safe numeric helpers
+  const toNum = (val: unknown): number => {
+    const n = Number(val);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const toPosNum = (val: unknown): number => {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+
+  // Today's & current month's local expense records (fallback when dashboard hasn't loaded)
   const todayExpenses = transactions.filter((item) => {
     return new Date(item.date).toDateString() === todayDateStr;
   });
-  const todaySpent = todayExpenses.reduce((sum, item) => sum + item.amount, 0);
 
-  // Month's Transactions
-  const thisMonthTransactions = transactions.filter((item) => {
-    const d = new Date(item.date);
-    return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-  });
-  const totalSpentThisMonth = thisMonthTransactions.reduce((sum, item) => sum + item.amount, 0);
+  const localTodaySpent = todayExpenses.reduce((sum, item) => sum + toNum(item.amount), 0);
+  const localMonthSpent = transactions
+    .filter((item) => {
+      const d = new Date(item.date);
+      return d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
+    })
+    .reduce((sum, item) => sum + toNum(item.amount), 0);
 
-  // Remaining Budget ("Kitna Bacha")
-  const effectiveBudget = Math.max(0, monthlyAllowance - (savingsTarget || 0));
-  const totalLeftThisMonth = Math.max(0, effectiveBudget - totalSpentThisMonth);
+  // Whether the backend dashboard actually returned a configured budget (> 0)
+  const serverBudgetValue =
+    toPosNum(dashboard?.monthlyAllowance) || toPosNum(dashboard?.totalBudget);
+  const hasServerBudget = serverBudgetValue > 0;
 
-  // Safe daily spend target calculated from remaining balance and remaining days
+  // Monthly allowance / budget (avoid `0 ?? localMonthlyAllowance` swallowing local budget)
+  const monthlyAllowance = serverBudgetValue || toPosNum(localMonthlyAllowance);
+
+  const savingsTarget = hasServerBudget
+    ? toNum(dashboard?.savingsTarget ?? budget.savingsTarget)
+    : toNum(budget.savingsTarget);
+
+  // Effective budget after savings target
+  const effectiveBudget =
+    hasServerBudget && toPosNum(dashboard?.effectiveBudget) > 0
+      ? toPosNum(dashboard?.effectiveBudget)
+      : Math.max(0, monthlyAllowance - savingsTarget);
+
+  // Monthly & today's spending (prefer backend when loaded, fallback to local transactions)
+  const totalSpentThisMonth = dashboard
+    ? toNum(dashboard.monthlySpent ?? dashboard.totalExpenses)
+    : localMonthSpent;
+
+  const todaySpent = dashboard ? toNum(dashboard.todaySpent) : localTodaySpent;
+
+  // Monthly remaining amount ("Left this month")
+  const serverLeftThisMonth = dashboard?.totalLeftThisMonth ?? dashboard?.remainingBudget;
+  const totalLeftThisMonth =
+    hasServerBudget && serverLeftThisMonth != null
+      ? Math.max(0, toNum(serverLeftThisMonth))
+      : Math.max(0, effectiveBudget - totalSpentThisMonth);
+
+  // Days remaining in current calendar month (inclusive of today)
+  const daysInMonth = new Date(
+    today.getFullYear(),
+    today.getMonth() + 1,
+    0
+  ).getDate();
+
+  const daysRemaining =
+    toPosNum(dashboard?.daysRemaining) ||
+    Math.max(1, daysInMonth - today.getDate() + 1);
+
+  // Daily spending limit (computed from start-of-day balance so todaySpent isn't subtracted twice)
+  const spentBeforeToday = Math.max(0, totalSpentThisMonth - todaySpent);
+  const budgetAvailableFromToday = Math.max(0, effectiveBudget - spentBeforeToday);
+
   const dailyLimit =
-    daysRemaining > 0 && totalLeftThisMonth > 0
-      ? Math.round(totalLeftThisMonth / daysRemaining)
-      : monthlyAllowance > 0
-        ? Math.round(effectiveBudget / daysInMonth)
-        : 500;
+    hasServerBudget && toPosNum(dashboard?.dailyLimit) > 0
+      ? Math.round(toPosNum(dashboard?.dailyLimit))
+      : daysRemaining > 0
+        ? Math.round(budgetAvailableFromToday / daysRemaining)
+        : 0;
 
-  const todayRemaining = Math.max(0, dailyLimit - todaySpent);
-  const percentUsed = dailyLimit > 0 ? Math.min(100, Math.round((todaySpent / dailyLimit) * 100)) : 0;
+  // Today's remaining amount
+  const todayRemaining =
+    hasServerBudget &&
+    toPosNum(dashboard?.dailyLimit) > 0 &&
+    dashboard?.todayRemaining != null
+      ? Math.max(0, Math.round(toNum(dashboard.todayRemaining)))
+      : Math.max(0, dailyLimit - todaySpent);
+
+  // Actual percentage used
+  const percentUsed =
+    dailyLimit > 0
+      ? Math.round((todaySpent / dailyLimit) * 100)
+      : 0;
 
   const handleAddExpense = async () => {
     const numAmount = Number(newAmount);
@@ -128,7 +217,15 @@ export default function HomeScreen() {
         })
       ).unwrap();
 
-      // Clear form only after successful API response
+      // Refresh dashboard after successful expense creation
+      try {
+        await dispatch(fetchDashboardAnalyticsThunk()).unwrap();
+        console.log('Dashboard refreshed after adding expense');
+      } catch (error) {
+        console.log('Dashboard refresh failed:', error);
+      }
+
+      // Clear form only after successful expense creation
       setNewTitle('');
       setNewAmount('');
       setNewNote('');
@@ -360,7 +457,10 @@ export default function HomeScreen() {
                 <Text style={styles.expensesHeading} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Today's Expenses</Text>
                 <View style={styles.itemsBadge}>
                   <Text style={styles.itemsBadgeText}>
-                    {todayExpenses.length} {todayExpenses.length === 1 ? 'item' : 'items'}
+                    {dashboard?.todayTransactions ?? todayExpenses.length}{' '}
+                    {(dashboard?.todayTransactions ?? todayExpenses.length) === 1
+                      ? 'item'
+                      : 'items'}
                   </Text>
                 </View>
               </View>

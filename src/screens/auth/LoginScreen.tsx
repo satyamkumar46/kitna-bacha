@@ -60,6 +60,8 @@ export default function LoginScreen() {
         email: user.email || email.trim(),
         photoURL: user.photoURL || '',
       });
+
+
       navigateAfterAuth(isSetupCompleted);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to log in.';
