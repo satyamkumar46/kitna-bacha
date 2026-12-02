@@ -2,7 +2,13 @@ import { showAlert } from '@/components/AlertModal';
 import { useAppNavigation } from '@/navigation';
 import { calculateExpenseProjection, calculateMonthStats } from '@/services/calculations/calculation';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { addExpense, ExpenseCategory } from '@/store/Slice/expenseSlice';
+import {
+  createExpenseThunk,
+  type ExpenseCategory,
+} from '@/store/Slice/expenseSlice';
+import { AppColors } from '@/theme/colors';
+import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
+import { useTheme } from '@/theme/ThemeContext';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -21,9 +27,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppColors } from '@/theme/colors';
-import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
-import { useTheme } from '@/theme/ThemeContext';
 
 type CategoryKey = 'food' | 'travel' | 'recharge' | 'shopping' | 'entertainment' | 'other';
 type PaymentMode = 'UPI' | 'Cash' | 'Card' | 'NetBanking';
@@ -213,6 +216,7 @@ export default function AddExpenseScreen() {
   // Redux Store Data
   const budget = useAppSelector((state) => state.budget);
   const transactions = useAppSelector((state) => state.expenses.transactions);
+  const isSaving = useAppSelector((state) => state.expenses.loading);
 
   const { monthlyAllowance = 0, savingsTarget = 0, currency = '₹' } = budget;
 
@@ -280,8 +284,9 @@ export default function AddExpenseScreen() {
   };
 
   // Save Expense to Redux
-  const handleSaveExpense = () => {
-    if (parsedAmount <= 0) {
+  // Save Expense to MongoDB through backend API
+  const handleSaveExpense = async () => {
+    if (parsedAmount <= 0 || !Number.isFinite(parsedAmount)) {
       showAlert({
         title: 'Invalid Amount',
         message: 'Please enter an expense amount greater than 0.',
@@ -290,38 +295,52 @@ export default function AddExpenseScreen() {
       return;
     }
 
-    const title = note.trim() || selectedCategoryObj.subtitle.split(',')[0] || selectedCategoryObj.label;
+    const title =
+      note.trim() ||
+      selectedCategoryObj.subtitle.split(',')[0] ||
+      selectedCategoryObj.label;
 
-    dispatch(
-      addExpense({
-        id: Date.now().toString(),
-        title,
-        amount: parsedAmount,
-        category: selectedCategoryObj.category,
-        paymentMode,
-        date: new Date().toISOString(),
-        notes: note.trim() || undefined,
-      })
-    );
+    try {
+      await dispatch(
+        createExpenseThunk({
+          title,
+          amount: parsedAmount,
+          category: selectedCategoryObj.category,
+          paymentMode,
+          date: new Date().toISOString(),
+          notes: note.trim() || undefined,
+        })
+      ).unwrap();
 
-    showAlert({
-      title: 'Expense Saved!',
-      message: `Added ${currency}${parsedAmount} for ${selectedCategoryObj.label}.\nDaily balance updated.`,
-      type: 'success',
-      cancelable: false,
-      buttons: [
-        {
-          text: 'Done',
-          onPress: () => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('MainTabs');
-            }
+      // Show success only after the backend confirms creation
+      showAlert({
+        title: 'Expense Saved!',
+        message: `Added ${currency}${parsedAmount} for ${selectedCategoryObj.label}.\nDaily balance updated.`,
+        type: 'success',
+        cancelable: false,
+        buttons: [
+          {
+            text: 'Done',
+            onPress: () => {
+              if (navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('MainTabs');
+              }
+            },
           },
-        },
-      ],
-    });
+        ],
+      });
+    } catch (error) {
+      showAlert({
+        title: 'Unable to Save Expense',
+        message:
+          typeof error === 'string'
+            ? error
+            : 'Something went wrong. Please check your internet connection and try again.',
+        type: 'error',
+      });
+    }
   };
 
   const renderCategoryIcon = (
@@ -470,14 +489,14 @@ export default function AddExpenseScreen() {
                 const displayItem =
                   item.key === 'other' && selectedOtherOption
                     ? {
-                        ...item,
-                        label: selectedOtherOption.label,
-                        subtitle: selectedOtherOption.subtitle,
-                        iconName: selectedOtherOption.iconName,
-                        iconFamily: selectedOtherOption.iconFamily,
-                        bgLight: selectedOtherOption.bgLight,
-                        iconColor: selectedOtherOption.iconColor,
-                      }
+                      ...item,
+                      label: selectedOtherOption.label,
+                      subtitle: selectedOtherOption.subtitle,
+                      iconName: selectedOtherOption.iconName,
+                      iconFamily: selectedOtherOption.iconFamily,
+                      bgLight: selectedOtherOption.bgLight,
+                      iconColor: selectedOtherOption.iconColor,
+                    }
                     : item;
                 return (
                   <TouchableOpacity
@@ -693,9 +712,16 @@ export default function AddExpenseScreen() {
             style={styles.saveExpenseBtn}
             activeOpacity={0.85}
             onPress={handleSaveExpense}
+            disabled={isSaving}
           >
-            <Ionicons name="checkmark-circle-outline" size={ms(20)} color="#FFFFFF" />
-            <Text style={styles.saveExpenseBtnText}>Save Expense</Text>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={ms(20)}
+              color="#FFFFFF"
+            />
+            <Text style={styles.saveExpenseBtnText}>
+              {isSaving ? 'Saving...' : 'Save Expense'}
+            </Text>
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -806,71 +832,71 @@ export default function AddExpenseScreen() {
             <TouchableWithoutFeedback>
               <View style={styles.modalContent}>
                 <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
-                <View style={styles.modalHeader}>
-                  <View style={styles.modalIconWrap}>
-                    <Ionicons name="people" size={ms(20)} color={colors.primary} />
+                  <View style={styles.modalHeader}>
+                    <View style={styles.modalIconWrap}>
+                      <Ionicons name="people" size={ms(20)} color={colors.primary} />
+                    </View>
+                    <Text style={styles.modalTitle} numberOfLines={1}>
+                      Split with Roomies
+                    </Text>
                   </View>
-                  <Text style={styles.modalTitle} numberOfLines={1}>
-                    Split with Roomies
+
+                  <Text style={styles.modalSubtitle}>
+                    Split total bill of {currency}{parsedAmount} equally with your friends.
                   </Text>
-                </View>
 
-                <Text style={styles.modalSubtitle}>
-                  Split total bill of {currency}{parsedAmount} equally with your friends.
-                </Text>
+                  {/* People Stepper */}
+                  <View style={styles.splitStepperRow}>
+                    <Text style={styles.stepperLabel}>Number of People:</Text>
+                    <View style={styles.stepperControls}>
+                      <TouchableOpacity
+                        style={styles.stepperBtn}
+                        onPress={() => setSplitCount(Math.max(2, splitCount - 1))}
+                      >
+                        <Feather name="minus" size={ms(18)} color={colors.textPrimary} />
+                      </TouchableOpacity>
+                      <Text style={styles.stepperValue}>{splitCount}</Text>
+                      <TouchableOpacity
+                        style={styles.stepperBtn}
+                        onPress={() => setSplitCount(Math.min(10, splitCount + 1))}
+                      >
+                        <Feather name="plus" size={ms(18)} color={colors.textPrimary} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
 
-                {/* People Stepper */}
-                <View style={styles.splitStepperRow}>
-                  <Text style={styles.stepperLabel}>Number of People:</Text>
-                  <View style={styles.stepperControls}>
-                    <TouchableOpacity
-                      style={styles.stepperBtn}
-                      onPress={() => setSplitCount(Math.max(2, splitCount - 1))}
+                  {/* Share Result Box */}
+                  <View style={styles.splitResultBox}>
+                    <Text style={styles.splitResultLabel}>Your Share</Text>
+                    <Text
+                      style={styles.splitResultValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                      maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
                     >
-                      <Feather name="minus" size={ms(18)} color={colors.textPrimary} />
+                      {currency}{calculatedShare}
+                    </Text>
+                    <Text style={styles.splitResultDetail}>
+                      ({currency}{parsedAmount} ÷ {splitCount} people)
+                    </Text>
+                  </View>
+
+                  {/* Action Buttons */}
+                  <View style={styles.modalBtnRow}>
+                    <TouchableOpacity
+                      style={styles.modalCancelBtn}
+                      onPress={() => setIsSplitModalVisible(false)}
+                    >
+                      <Text style={styles.modalCancelText}>Cancel</Text>
                     </TouchableOpacity>
-                    <Text style={styles.stepperValue}>{splitCount}</Text>
                     <TouchableOpacity
-                      style={styles.stepperBtn}
-                      onPress={() => setSplitCount(Math.min(10, splitCount + 1))}
+                      style={styles.modalApplyBtn}
+                      onPress={handleApplySplit}
                     >
-                      <Feather name="plus" size={ms(18)} color={colors.textPrimary} />
+                      <Text style={styles.modalApplyText}>Apply My Share</Text>
                     </TouchableOpacity>
                   </View>
-                </View>
-
-                {/* Share Result Box */}
-                <View style={styles.splitResultBox}>
-                  <Text style={styles.splitResultLabel}>Your Share</Text>
-                  <Text
-                    style={styles.splitResultValue}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.6}
-                    maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
-                  >
-                    {currency}{calculatedShare}
-                  </Text>
-                  <Text style={styles.splitResultDetail}>
-                    ({currency}{parsedAmount} ÷ {splitCount} people)
-                  </Text>
-                </View>
-
-                {/* Action Buttons */}
-                <View style={styles.modalBtnRow}>
-                  <TouchableOpacity
-                    style={styles.modalCancelBtn}
-                    onPress={() => setIsSplitModalVisible(false)}
-                  >
-                    <Text style={styles.modalCancelText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.modalApplyBtn}
-                    onPress={handleApplySplit}
-                  >
-                    <Text style={styles.modalApplyText}>Apply My Share</Text>
-                  </TouchableOpacity>
-                </View>
                 </ScrollView>
               </View>
             </TouchableWithoutFeedback>

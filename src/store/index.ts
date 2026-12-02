@@ -1,8 +1,8 @@
-import { combineReducers, configureStore, Middleware } from '@reduxjs/toolkit';
 import { loadUserData, saveUserData } from '@/services/userStorage';
-import userReducer, { clearUser, setUserProfile } from './Slice/userSlice';
+import { combineReducers, configureStore, Middleware } from '@reduxjs/toolkit';
 import budgetReducer, { hydrateBudget, resetBudget } from './Slice/budgetSlice';
-import expenseReducer, { clearAllExpenses, hydrateExpenses } from './Slice/expenseSlice';
+import expenseReducer, { clearAllExpenses, fetchExpensesThunk } from './Slice/expenseSlice';
+import userReducer, { clearUser, setUserProfile } from './Slice/userSlice';
 
 const rootReducer = combineReducers({
   user: userReducer,
@@ -13,7 +13,11 @@ const rootReducer = combineReducers({
 export type RootState = ReturnType<typeof rootReducer>;
 
 // Actions that mutate persisted user data and should trigger a save to kitnabacha_user_<uid>
-const PERSIST_TRIGGER_PREFIXES = ['budget/', 'expenses/', 'User/setUserProfile', 'User/setUsername'];
+const PERSIST_TRIGGER_PREFIXES = [
+  'budget/',
+  'User/setUserProfile',
+  'User/setUsername'
+];
 const SKIP_PERSIST_ACTIONS = new Set([
   'budget/hydrateBudget',
   'budget/resetBudget',
@@ -70,6 +74,7 @@ export type AppDispatch = typeof store.dispatch;
  * Loads user-specific data from AsyncStorage (`kitnabacha_user_<uid>`) into Redux.
  * Returns whether the user has already completed initial budget setup.
  */
+
 export async function hydrateUserSession(params: {
   uid: string;
   fullName: string;
@@ -78,10 +83,16 @@ export async function hydrateUserSession(params: {
   photoURL?: string;
 }): Promise<boolean> {
   isHydratingSession = true;
+
   try {
     const saved = await loadUserData(params.uid);
-    const resolvedCollege = params.collegeName?.trim() || saved?.profile?.collegeName || '';
 
+    const resolvedCollege =
+      params.collegeName?.trim() ||
+      saved?.profile?.collegeName ||
+      '';
+
+    // Initialize user profile
     store.dispatch(
       setUserProfile({
         uid: params.uid,
@@ -92,23 +103,42 @@ export async function hydrateUserSession(params: {
       })
     );
 
+    // Restore local budget temporarily
     if (saved?.budget) {
       store.dispatch(hydrateBudget(saved.budget));
     } else {
       store.dispatch(resetBudget());
     }
 
-    if (saved?.expenses) {
-      store.dispatch(hydrateExpenses(saved.expenses));
-    } else {
-      store.dispatch(clearAllExpenses());
+    // Clear old expenses
+    store.dispatch(clearAllExpenses());
+
+    // Fetch expenses from MongoDB
+    const expenseResult = await store.dispatch(
+      fetchExpensesThunk({
+        page: 1,
+        limit: 10,
+      })
+    );
+
+    if (fetchExpensesThunk.rejected.match(expenseResult)) {
+      console.error(
+        'Expense loading failed:',
+        expenseResult.payload || expenseResult.error.message
+      );
     }
 
-    // Persist newly provided collegeName (e.g. right after signup)
-    if (params.collegeName?.trim() && params.collegeName.trim() !== saved?.profile?.collegeName) {
+    // Save updated college name if necessary
+    if (
+      params.collegeName?.trim() &&
+      params.collegeName.trim() !== saved?.profile?.collegeName
+    ) {
       const state = store.getState();
+
       await saveUserData(params.uid, {
-        profile: { collegeName: resolvedCollege },
+        profile: {
+          collegeName: resolvedCollege,
+        },
         budget: state.budget,
         expenses: state.expenses,
       });
@@ -119,6 +149,7 @@ export async function hydrateUserSession(params: {
     isHydratingSession = false;
   }
 }
+
 
 /**
  * Clears in-memory Redux state on sign-out without deleting the user's saved AsyncStorage data,

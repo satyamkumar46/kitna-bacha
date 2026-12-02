@@ -4,7 +4,13 @@ import { useAppNavigation } from '@/navigation';
 import { signOutUser } from '@/services/authService';
 import { clearActiveSession } from '@/store';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { addExpense, ExpenseCategory, ExpenseItem } from '@/store/Slice/expenseSlice';
+import {
+  createExpenseThunk,
+  type ExpenseCategory
+} from '@/store/Slice/expenseSlice';
+import { AppColors } from '@/theme/colors';
+import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
+import { useTheme } from '@/theme/ThemeContext';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -21,9 +27,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppColors } from '@/theme/colors';
-import { fs, MAX_CONTENT_WIDTH, MAX_FONT_MULTIPLIER, ms, useResponsive } from '@/theme/responsive';
-import { useTheme } from '@/theme/ThemeContext';
 
 export default function HomeScreen() {
   const navigation = useAppNavigation();
@@ -36,6 +39,7 @@ export default function HomeScreen() {
   // Redux State
   const userName = useAppSelector((state) => state.user.fullName);
   const firstName = userName ? userName.split(' ')[0] : 'User';
+  const isSaving = useAppSelector((state) => state.expenses.loading);
 
   const budget = useAppSelector((state) => state.budget);
   const { monthlyAllowance = 0, savingsTarget = 0, currency = '₹' } = budget;
@@ -87,15 +91,21 @@ export default function HomeScreen() {
     daysRemaining > 0 && totalLeftThisMonth > 0
       ? Math.round(totalLeftThisMonth / daysRemaining)
       : monthlyAllowance > 0
-      ? Math.round(effectiveBudget / daysInMonth)
-      : 500;
+        ? Math.round(effectiveBudget / daysInMonth)
+        : 500;
 
   const todayRemaining = Math.max(0, dailyLimit - todaySpent);
   const percentUsed = dailyLimit > 0 ? Math.min(100, Math.round((todaySpent / dailyLimit) * 100)) : 0;
 
-  const handleAddExpense = () => {
-    const numAmount = parseFloat(newAmount);
-    if (!newTitle.trim() || isNaN(numAmount) || numAmount <= 0) {
+  const handleAddExpense = async () => {
+    const numAmount = Number(newAmount);
+
+    if (!newTitle.trim() || !Number.isFinite(numAmount) || numAmount <= 0) {
+      showAlert({
+        title: 'Invalid Expense',
+        message: 'Please enter a valid title and amount greater than 0.',
+        type: 'warning',
+      });
       return;
     }
 
@@ -106,22 +116,34 @@ export default function HomeScreen() {
       other: 'Other',
     };
 
-    dispatch(
-      addExpense({
-        id: Date.now().toString(),
-        title: newTitle.trim(),
-        amount: numAmount,
-        category: categoryMap[selectedCategory] || 'Other',
-        paymentMode: 'UPI',
-        date: new Date().toISOString(),
-        notes: newNote.trim() || undefined,
-      })
-    );
+    try {
+      await dispatch(
+        createExpenseThunk({
+          title: newTitle.trim(),
+          amount: numAmount,
+          category: categoryMap[selectedCategory] || 'Other',
+          paymentMode: 'UPI',
+          date: new Date().toISOString(),
+          notes: newNote.trim() || undefined,
+        })
+      ).unwrap();
 
-    setNewTitle('');
-    setNewAmount('');
-    setNewNote('');
-    setIsModalVisible(false);
+      // Clear form only after successful API response
+      setNewTitle('');
+      setNewAmount('');
+      setNewNote('');
+      setIsModalVisible(false);
+
+    } catch (error) {
+      showAlert({
+        title: 'Unable to Save Expense',
+        message:
+          typeof error === 'string'
+            ? error
+            : 'Please check your internet connection and try again.',
+        type: 'error',
+      });
+    }
   };
 
   const getCategoryDetails = (category: string) => {
@@ -280,8 +302,8 @@ export default function HomeScreen() {
                 {percentUsed > 100
                   ? 'Daily limit exceeded! Consider saving on upcoming days.'
                   : percentUsed > 75
-                  ? "Careful! You're approaching your daily limit."
-                  : `You're on track! ${currency}${todayRemaining} safe to spend today.`}
+                    ? "Careful! You're approaching your daily limit."
+                    : `You're on track! ${currency}${todayRemaining} safe to spend today.`}
               </Text>
             </View>
           </View>
@@ -430,91 +452,94 @@ export default function HomeScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle} numberOfLines={1}>Add New Expense</Text>
-              <TouchableOpacity
-                onPress={() => setIsModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Feather name="x" size={ms(20)} color={colors.iconMuted} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Amount Input */}
-            <Text style={styles.inputLabel}>AMOUNT (₹)</Text>
-            <TextInput
-              style={styles.amountInput}
-              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
-              placeholder="0"
-              placeholderTextColor={colors.placeholder}
-              keyboardType="numeric"
-              value={newAmount}
-              onChangeText={setNewAmount}
-            />
-
-            {/* Title Input */}
-            <Text style={styles.inputLabel}>TITLE</Text>
-            <TextInput
-              style={styles.textInput}
-              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
-              placeholder="e.g. Samosa, Auto, Printouts"
-              placeholderTextColor={colors.placeholder}
-              value={newTitle}
-              onChangeText={setNewTitle}
-            />
-
-            {/* Note / Subtitle */}
-            <Text style={styles.inputLabel}>NOTE (OPTIONAL)</Text>
-            <TextInput
-              style={styles.textInput}
-              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
-              placeholder="e.g. With friends, Campus travel"
-              placeholderTextColor={colors.placeholder}
-              value={newNote}
-              onChangeText={setNewNote}
-            />
-
-            {/* Category Selector */}
-            <Text style={styles.inputLabel}>CATEGORY</Text>
-            <View style={styles.categoryRow}>
-              {[
-                { key: 'food', label: 'Snack' },
-                { key: 'meal', label: 'Meal' },
-                { key: 'transport', label: 'Travel' },
-                { key: 'other', label: 'Other' },
-              ].map((cat) => (
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle} numberOfLines={1}>Add New Expense</Text>
                 <TouchableOpacity
-                  key={cat.key}
-                  style={[
-                    styles.categoryChip,
-                    selectedCategory === cat.key && styles.categoryChipSelected,
-                  ]}
-                  onPress={() => setSelectedCategory(cat.key as any)}
+                  onPress={() => setIsModalVisible(false)}
+                  activeOpacity={0.7}
                 >
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
-                    style={[
-                      styles.categoryChipText,
-                      selectedCategory === cat.key && styles.categoryChipTextSelected,
-                    ]}
-                  >
-                    {cat.label}
-                  </Text>
+                  <Feather name="x" size={ms(20)} color={colors.iconMuted} />
                 </TouchableOpacity>
-              ))}
-            </View>
+              </View>
 
-            {/* Submit Button */}
-            <TouchableOpacity
-              style={styles.modalSubmitBtn}
-              activeOpacity={0.85}
-              onPress={handleAddExpense}
-            >
-              <Text style={styles.modalSubmitText}>Save Expense</Text>
-            </TouchableOpacity>
+              {/* Amount Input */}
+              <Text style={styles.inputLabel}>AMOUNT (₹)</Text>
+              <TextInput
+                style={styles.amountInput}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                placeholder="0"
+                placeholderTextColor={colors.placeholder}
+                keyboardType="numeric"
+                value={newAmount}
+                onChangeText={setNewAmount}
+              />
+
+              {/* Title Input */}
+              <Text style={styles.inputLabel}>TITLE</Text>
+              <TextInput
+                style={styles.textInput}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                placeholder="e.g. Samosa, Auto, Printouts"
+                placeholderTextColor={colors.placeholder}
+                value={newTitle}
+                onChangeText={setNewTitle}
+              />
+
+              {/* Note / Subtitle */}
+              <Text style={styles.inputLabel}>NOTE (OPTIONAL)</Text>
+              <TextInput
+                style={styles.textInput}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                placeholder="e.g. With friends, Campus travel"
+                placeholderTextColor={colors.placeholder}
+                value={newNote}
+                onChangeText={setNewNote}
+              />
+
+              {/* Category Selector */}
+              <Text style={styles.inputLabel}>CATEGORY</Text>
+              <View style={styles.categoryRow}>
+                {[
+                  { key: 'food', label: 'Snack' },
+                  { key: 'meal', label: 'Meal' },
+                  { key: 'transport', label: 'Travel' },
+                  { key: 'other', label: 'Other' },
+                ].map((cat) => (
+                  <TouchableOpacity
+                    key={cat.key}
+                    style={[
+                      styles.categoryChip,
+                      selectedCategory === cat.key && styles.categoryChipSelected,
+                    ]}
+                    onPress={() => setSelectedCategory(cat.key as any)}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                      style={[
+                        styles.categoryChipText,
+                        selectedCategory === cat.key && styles.categoryChipTextSelected,
+                      ]}
+                    >
+                      {cat.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Submit Button */}
+              <TouchableOpacity
+                style={styles.modalSubmitBtn}
+                activeOpacity={0.85}
+                onPress={handleAddExpense}
+                disabled={isSaving}
+              >
+                <Text style={styles.modalSubmitText}>
+                  {isSaving ? 'Saving...' : 'Save Expense'}
+                </Text>
+              </TouchableOpacity>
             </ScrollView>
           </View>
         </KeyboardAvoidingView>

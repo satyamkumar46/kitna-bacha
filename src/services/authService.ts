@@ -66,6 +66,12 @@ export function getAuthErrorMessage(error: unknown): string {
     }
 }
 
+async function logFirebaseIdToken(): Promise<void> {
+    if (!__DEV__) return;
+    const token = await auth.currentUser?.getIdToken(true);
+    console.log('Firebase ID Token:', token);
+}
+
 export async function signUpWithEmail(params: {
     email: string;
     password: string;
@@ -83,6 +89,7 @@ export async function signUpWithEmail(params: {
             await updateProfile(credential.user, { displayName: trimmedName });
         }
 
+        await logFirebaseIdToken();
         return credential.user;
     } catch (error) {
         throw new Error(getAuthErrorMessage(error));
@@ -92,6 +99,7 @@ export async function signUpWithEmail(params: {
 export async function signInWithEmail(email: string, password: string): Promise<User> {
     try {
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+        await logFirebaseIdToken();
         return credential.user;
     } catch (error) {
         throw new Error(getAuthErrorMessage(error));
@@ -129,6 +137,7 @@ export async function googleSignin(): Promise<User> {
         const credential = GoogleAuthProvider.credential(idToken);
         const userCredential = await signInWithCredential(auth, credential);
 
+        await logFirebaseIdToken();
         return userCredential.user;
     } catch (error: unknown) {
         if (isErrorWithCode(error)) {
@@ -160,19 +169,24 @@ export async function signOutUser(): Promise<void> {
 }
 
 export function subscribeToAuthChanges(callback: (user: User | null) => void): Unsubscribe {
-    return onAuthStateChanged(auth, callback);
+    return onAuthStateChanged(auth, (user) => {
+        if (user) {
+            void logFirebaseIdToken();
+        }
+        callback(user);
+    });
 }
 
 /**
  * Returns the current user's Firebase ID token.
  * Firebase automatically refreshes the token when necessary.
  */
-export async function getFirebaseIdToken(): Promise<string> {
+export async function getFirebaseIdToken(forceRefresh = false): Promise<string> {
     const currentUser = auth.currentUser;
 
     if (!currentUser) {
         throw new Error('User is not authenticated. Please log in again.');
     }
 
-    return currentUser.getIdToken();
+    return currentUser.getIdToken(forceRefresh);
 }

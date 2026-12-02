@@ -67,23 +67,31 @@ async function request<T>(
         );
     }
 
-    if (response.status === 204) {
+    const responseText = await response.text();
+
+    if (!responseText) {
+        if (!response.ok) {
+            throw new Error(`Request failed with status ${response.status}.`);
+        }
         return undefined as T;
     }
 
     let result: ApiResponse<T> | ApiErrorResponse;
 
     try {
-        result = await response.json();
+        result = JSON.parse(responseText);
     } catch {
-        throw new Error(`Server returned an invalid response (${response.status}).`);
+        throw new Error(
+            `Server returned an invalid response (${response.status}).`
+        );
     }
 
     if (!response.ok) {
         const errorResult = result as ApiErrorResponse;
 
         throw new Error(
-            errorResult.message || `Request failed with status ${response.status}.`
+            errorResult.message ||
+            `Request failed with status ${response.status}.`
         );
     }
 
