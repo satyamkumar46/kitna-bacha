@@ -1,8 +1,41 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { auth } from './firebase';
 
-// Change this URL according to where your backend is running.
-const API_BASE_URL =
-    process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:5000/api/v1';
+// Resolve localhost/127.0.0.1 to the dev machine's LAN IP automatically on physical devices & emulators.
+function resolveApiBaseUrl(): string {
+    const rawUrl =
+        process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:5001/api/v1';
+
+    if (Platform.OS === 'web' || !__DEV__) {
+        return rawUrl;
+    }
+
+    const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(rawUrl);
+    if (!isLocalhost) {
+        return rawUrl;
+    }
+
+    const hostUri =
+        Constants.expoConfig?.hostUri ||
+        (Constants.manifest2 as { extra?: { expoGo?: { debuggerHost?: string } } } | null)?.extra
+            ?.expoGo?.debuggerHost;
+
+    const devHost = hostUri?.split(':')[0];
+
+    if (devHost && devHost !== 'localhost' && devHost !== '127.0.0.1') {
+        return rawUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${devHost}`);
+    }
+
+    // Android emulator fallback when hostUri is unavailable
+    if (Platform.OS === 'android') {
+        return rawUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, '$110.0.2.2');
+    }
+
+    return rawUrl;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 interface ApiResponse<T> {
     success: boolean;
@@ -56,12 +89,17 @@ async function request<T>(
 
     let response: Response;
 
+    const fullUrl = `${API_BASE_URL}${endpoint}`;
+
     try {
-        response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        response = await fetch(fullUrl, {
             ...fetchOptions,
             headers: requestHeaders,
         });
-    } catch {
+    } catch (err) {
+        if (__DEV__) {
+            console.warn(`[API Network Error] ${fetchOptions.method || 'GET'} ${fullUrl}`, err);
+        }
         throw new Error(
             'Unable to connect to the server. Please check your internet connection.'
         );

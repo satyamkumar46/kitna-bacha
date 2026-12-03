@@ -1,9 +1,28 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import { Auth, getAuth, initializeAuth } from 'firebase/auth';
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
+
+type GoogleSigninPkg = typeof import('@react-native-google-signin/google-signin');
+
+/**
+ * Safely loads `@react-native-google-signin/google-signin` only when the native
+ * `RNGoogleSignin` TurboModule is registered in the binary (Development / Production build).
+ * Returns `null` in Expo Go so the app launches without crashing.
+ */
+export function getGoogleSigninModule(): GoogleSigninPkg | null {
+  if (Platform.OS === 'web') return null;
+  if (!TurboModuleRegistry.get('RNGoogleSignin')) {
+    return null;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('@react-native-google-signin/google-signin') as GoogleSigninPkg;
+  } catch {
+    return null;
+  }
+}
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -49,9 +68,12 @@ function createAuth(): Auth {
 
 export const auth = createAuth();
 
-GoogleSignin.configure({
-  webClientId: process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID,
-  offlineAccess: false,
-});
+const googleSigninPkg = getGoogleSigninModule();
+if (googleSigninPkg) {
+  googleSigninPkg.GoogleSignin.configure({
+    webClientId: process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID,
+    offlineAccess: false,
+  });
+}
 
 export default app;

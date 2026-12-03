@@ -1,10 +1,4 @@
 import {
-    GoogleSignin,
-    isCancelledResponse,
-    isErrorWithCode,
-    statusCodes,
-} from '@react-native-google-signin/google-signin';
-import {
     createUserWithEmailAndPassword,
     GoogleAuthProvider,
     onAuthStateChanged,
@@ -17,7 +11,7 @@ import {
     User,
 } from 'firebase/auth';
 import { Platform } from 'react-native';
-import { auth } from './firebase';
+import { auth, getGoogleSigninModule } from './firebase';
 
 export function getAuthErrorMessage(error: unknown): string {
     const err = error as {
@@ -115,6 +109,15 @@ export async function resetPassword(email: string): Promise<void> {
 }
 
 export async function googleSignin(): Promise<User> {
+    const googlePkg = getGoogleSigninModule();
+    if (!googlePkg) {
+        throw new Error(
+            'Google Sign-In is not available in Expo Go. Please use Email & Password, or run a development build.'
+        );
+    }
+
+    const { GoogleSignin, isCancelledResponse, isErrorWithCode, statusCodes } = googlePkg;
+
     try {
         if (Platform.OS === 'android') {
             await GoogleSignin.hasPlayServices({
@@ -160,10 +163,13 @@ export async function signOutUser(): Promise<void> {
     try {
         await signOut(auth);
     } finally {
-        try {
-            await GoogleSignin.signOut();
-        } catch {
-            // Ignore if the user did not sign in with Google
+        const googlePkg = getGoogleSigninModule();
+        if (googlePkg) {
+            try {
+                await googlePkg.GoogleSignin.signOut();
+            } catch {
+                // Ignore if the user did not sign in with Google
+            }
         }
     }
 }
