@@ -35,6 +35,41 @@ const QUICK_PROMPTS = [
   { id: 'budget', label: 'Monthly budget status', icon: 'wallet-outline' as const, family: 'Ionicons' as const },
 ];
 
+/**
+ * Parses star-wrapped markdown (**bold** or *bold*) in AI responses into bold <Text> spans,
+ * and converts leading "* " markdown bullets into clean "• " bullets.
+ */
+function renderFormattedAIText(
+  rawText: string,
+  boldStyle: { fontWeight: '800'; color: string }
+) {
+  if (!rawText) return null;
+
+  // Convert markdown list bullets at start of lines ("* item") to "• item"
+  const normalized = rawText.replace(/(^|\n)[ \t]*\*[ \t]+/g, '$1• ');
+
+  // Split by **bold** or *bold* segments
+  const parts = normalized.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <Text key={index} style={boldStyle}>
+          {part.slice(2, -2)}
+        </Text>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <Text key={index} style={boldStyle}>
+          {part.slice(1, -1)}
+        </Text>
+      );
+    }
+    return <Text key={index}>{part}</Text>;
+  });
+}
+
 function ThinkingDots({ color }: { color: string }) {
   const dot1 = useRef(new Animated.Value(0.35)).current;
   const dot2 = useRef(new Animated.Value(0.35)).current;
@@ -343,7 +378,7 @@ export default function AIChatScreen() {
               <View key={msg.id} style={styles.aiMsgWrap}>
                 <View style={styles.aiCard}>
                   <Text style={styles.aiBodyText}>
-                    {msg.text}
+                    {renderFormattedAIText(msg.text, styles.aiBoldText)}
                     {msg.highlightText ? (
                       <Text
                         style={
@@ -355,7 +390,9 @@ export default function AIChatScreen() {
                         {msg.highlightText}
                       </Text>
                     ) : null}
-                    {msg.textAfterHighlight || ''}
+                    {msg.textAfterHighlight
+                      ? renderFormattedAIText(msg.textAfterHighlight, styles.aiBoldText)
+                      : null}
                   </Text>
 
                   {/* Optional 2-Column Stat Tiles */}
@@ -427,7 +464,9 @@ export default function AIChatScreen() {
                       {msg.tips.map((tip, idx) => (
                         <View key={idx} style={styles.tipItem}>
                           <View style={styles.tipBullet} />
-                          <Text style={styles.tipItemText}>{tip}</Text>
+                          <Text style={styles.tipItemText}>
+                            {renderFormattedAIText(tip, styles.aiBoldText)}
+                          </Text>
                         </View>
                       ))}
                     </View>
@@ -711,6 +750,10 @@ const createStyles = (colors: AppColors, isDark: boolean) =>
       lineHeight: fs(21),
       color: colors.textPrimary,
       fontWeight: '500',
+    },
+    aiBoldText: {
+      fontWeight: '800',
+      color: colors.textPrimary,
     },
     aiHighlightPrimary: {
       color: colors.primary,
