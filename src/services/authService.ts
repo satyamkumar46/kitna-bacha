@@ -125,6 +125,13 @@ export async function googleSignin(): Promise<User> {
             });
         }
 
+        // Clear any cached Google account so the account picker opens every time
+        try {
+            await GoogleSignin.signOut();
+        } catch {
+            // Ignore if no previous Google session exists
+        }
+
         const response = await GoogleSignin.signIn();
 
         if (isCancelledResponse(response) || response.type !== 'success') {

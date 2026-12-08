@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { auth } from './firebase';
 
-// Resolve localhost/127.0.0.1 to the dev machine's LAN IP automatically on physical devices & emulators.
+// Resolve localhost/127.0.0.1 automatically for Wi-Fi dev, Android Emulator, and USB physical devices.
 function resolveApiBaseUrl(): string {
     const rawUrl =
         process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:5001/api/v1';
@@ -27,11 +27,7 @@ function resolveApiBaseUrl(): string {
         return rawUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${devHost}`);
     }
 
-    // Android emulator fallback when hostUri is unavailable
-    if (Platform.OS === 'android') {
-        return rawUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, '$110.0.2.2');
-    }
-
+    // Over USB (`hostUri` is localhost), keep `localhost` so `adb reverse tcp:5001 tcp:5001` works on both physical devices & emulators.
     return rawUrl;
 }
 
