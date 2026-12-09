@@ -146,11 +146,11 @@ export default function LoginScreen() {
           {/* App Logo & Header */}
           <View style={styles.headerSection}>
             <View style={styles.logoBadge}>
-              <View style={styles.logoDot} />
-              <View style={styles.logoShapeTop} />
-              <View style={styles.logoShapeStem} />
-              <View style={styles.logoShapeLoop} />
-              <View style={styles.logoShapeBar} />
+              <Image
+                source={require('../../../assets/images/auth-logo.png')}
+                style={styles.logoImage}
+                resizeMode="cover"
+              />
             </View>
 
             <Text style={styles.appTitle}>Kitna Bacha</Text>
@@ -304,18 +304,22 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     marginTop: ms(4),
   },
   logoBadge: {
-    width: ms(72),
-    height: ms(72),
+    width: ms(76),
+    height: ms(76),
     borderRadius: ms(22),
-    backgroundColor: '#075246',
+    backgroundColor: '#063D34',
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
+    overflow: 'hidden',
     shadowColor: '#075246',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.28,
     shadowRadius: 14,
     elevation: 6,
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   logoDot: {
     position: 'absolute',
@@ -379,12 +383,14 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   titleSection: {
     marginTop: ms(30),
     marginBottom: ms(20),
+    alignItems: 'center',
   },
   heading: {
     fontSize: fs(23),
     fontWeight: '800',
     color: colors.textPrimary,
     letterSpacing: -0.4,
+    textAlign: 'center',
   },
   formSection: {
     marginBottom: ms(4),

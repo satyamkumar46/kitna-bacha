@@ -149,11 +149,11 @@ export default function SignupScreen() {
           <View style={styles.headerSection}>
             <View style={styles.logoOuterGlow}>
               <View style={styles.logoBadge}>
-                <View style={styles.logoDot} />
-                <View style={styles.logoShapeTop} />
-                <View style={styles.logoShapeStem} />
-                <View style={styles.logoShapeLoop} />
-                <View style={styles.logoShapeBar} />
+                <Image
+                  source={require('../../../assets/images/auth-logo.png')}
+                  style={styles.logoImage}
+                  resizeMode="cover"
+                />
               </View>
             </View>
 
@@ -349,13 +349,17 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     borderColor: colors.border,
   },
   logoBadge: {
-    width: ms(46),
-    height: ms(46),
-    borderRadius: ms(14),
-    backgroundColor: '#0F5147',
+    width: ms(54),
+    height: ms(54),
+    borderRadius: ms(16),
+    backgroundColor: '#063D34',
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
+    overflow: 'hidden',
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   logoDot: {
     position: 'absolute',

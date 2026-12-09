@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
     Animated,
     Easing,
+    Image,
     ScrollView,
     StyleSheet,
     Text,
@@ -228,12 +229,11 @@ export default function SplashScreen() {
                                 },
                             ]}
                         >
-                            {/* Geometric Monogram Icon */}
-                            <View style={styles.logoDot} />
-                            <View style={styles.logoShapeTop} />
-                            <View style={styles.logoShapeStem} />
-                            <View style={styles.logoShapeLoop} />
-                            <View style={styles.logoShapeBar} />
+                            <Image
+                                source={require('../../../assets/images/icon.png')}
+                                style={styles.logoImage}
+                                resizeMode="cover"
+                            />
                         </Animated.View>
                     </View>
 
@@ -445,20 +445,24 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(7, 82, 70, 0.55)',
     },
     logoBadge: {
-        width: ms(86),
-        height: ms(86),
+        width: ms(92),
+        height: ms(92),
         borderRadius: ms(26),
-        backgroundColor: '#075246',
+        backgroundColor: '#063D34',
         borderWidth: 1.5,
         borderColor: 'rgba(167, 243, 208, 0.35)',
         alignItems: 'center',
         justifyContent: 'center',
-        position: 'relative',
+        overflow: 'hidden',
         shadowColor: '#000000',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.4,
         shadowRadius: 16,
         elevation: 8,
+    },
+    logoImage: {
+        width: '100%',
+        height: '100%',
     },
     logoDot: {
         position: 'absolute',
