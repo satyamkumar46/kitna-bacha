@@ -178,7 +178,16 @@ export default function AIChatScreen() {
     ];
   };
 
-  const [messages, setMessages] = useState<ChatMessage[]>(buildWelcomeMessages);
+  const buildNewChatMessages = (): ChatMessage[] => [
+    {
+      id: `fresh-${Date.now()}`,
+      role: 'assistant',
+      text: `Hi ${firstName}! Ask me anything about your ${fullMonth} budget, today's expenses, or how to save more.`,
+      timestamp: formatChatTime(),
+    },
+  ];
+
+  const [messages, setMessages] = useState<ChatMessage[]>(buildNewChatMessages);
   const [inputText, setInputText] = useState('');
   const [isThinking, setIsThinking] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -259,15 +268,7 @@ export default function AIChatScreen() {
 
     setSessionId(null);
     setInputText('');
-
-    setMessages([
-      {
-        id: `fresh-${Date.now()}`,
-        role: 'assistant',
-        text: `Hi ${firstName}! Ask me anything about your ${fullMonth} budget, today's expenses, or how to save more.`,
-        timestamp: formatChatTime(),
-      },
-    ]);
+    setMessages(buildNewChatMessages());
   };
 
   return (
