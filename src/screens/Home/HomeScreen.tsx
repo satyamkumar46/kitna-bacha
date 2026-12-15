@@ -1,8 +1,6 @@
 import { showAlert } from '@/components/AlertModal';
 import OwlFloatingButton from '@/components/OwlFloatingButton';
 import { useAppNavigation } from '@/navigation';
-import { signOutUser } from '@/services/authService';
-import { clearActiveSession } from '@/store';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchDashboardAnalyticsThunk } from '@/store/Slice/analyticsSlice';
 import {
@@ -35,7 +33,7 @@ export default function HomeScreen() {
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   const { maxContentWidth } = useResponsive();
-  const { colors, isDark, toggleTheme } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   // Redux State
@@ -286,34 +284,6 @@ export default function HomeScreen() {
   };
 
 
-  const handleSignOut = () => {
-    showAlert({
-      title: 'Sign Out',
-      message: 'Are you sure you want to sign out?',
-      type: 'warning',
-      buttons: [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await signOutUser();
-            } catch (error) {
-              console.warn('Sign out error:', error);
-            } finally {
-              clearActiveSession();
-              navigation.reset({
-                index: 0,
-                routes: [{ name: 'Login' }],
-              });
-            }
-          },
-        },
-      ],
-    });
-  };
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.wrapper}>
@@ -331,19 +301,11 @@ export default function HomeScreen() {
             <View style={styles.headerActions}>
               <TouchableOpacity
                 style={styles.logoutBtn}
-                onPress={toggleTheme}
+                onPress={() => navigation.navigate('Settings')}
                 activeOpacity={0.7}
-                accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                accessibilityLabel="Open settings"
               >
-                <Feather name={isDark ? 'sun' : 'moon'} size={ms(18)} color={colors.textSecondary} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.logoutBtn}
-                onPress={handleSignOut}
-                activeOpacity={0.7}
-                accessibilityLabel="Sign out"
-              >
-                <Feather name="log-out" size={ms(18)} color={colors.textSecondary} />
+                <Feather name="settings" size={ms(19)} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
           </View>

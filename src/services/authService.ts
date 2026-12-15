@@ -1,5 +1,6 @@
 import {
     createUserWithEmailAndPassword,
+    deleteUser,
     GoogleAuthProvider,
     onAuthStateChanged,
     sendPasswordResetEmail,
@@ -11,7 +12,9 @@ import {
     User,
 } from 'firebase/auth';
 import { Platform } from 'react-native';
+import { apiDelete } from './apiClient';
 import { auth, getGoogleSigninModule } from './firebase';
+import { clearUserData } from './userStorage';
 
 export function getAuthErrorMessage(error: unknown): string {
     const err = error as {
@@ -52,6 +55,8 @@ export function getAuthErrorMessage(error: unknown): string {
         }
         case 'auth/operation-not-allowed':
             return 'This sign-in method is not enabled in Firebase Console.';
+        case 'auth/requires-recent-login':
+            return 'For security, please log out and sign back in before deleting your account.';
         default:
             if (error instanceof Error && error.message) {
                 return error.message;
@@ -177,6 +182,47 @@ export async function signOutUser(): Promise<void> {
             } catch {
                 // Ignore if the user did not sign in with Google
             }
+        }
+    }
+}
+
+export async function deleteAccount(): Promise<void> {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+        throw new Error('User is not authenticated. Please log in again.');
+    }
+
+    const uid = currentUser.uid;
+
+    // 1. Delete user profile, budget, expenses & AI history on backend (`DELETE /api/v1/users/me`)
+    await apiDelete('/users/me');
+
+    // 2. Delete Firebase Auth user (if backend Admin SDK already deleted it, ignore user-not-found)
+    try {
+        await deleteUser(currentUser);
+    } catch (error) {
+        const code = (error as { code?: string })?.code;
+        if (code !== 'auth/user-not-found') {
+            // Backend already deleted user data; sign out locally so session doesn't stay stuck
+            try {
+                await signOut(auth);
+            } catch {
+                // Ignore sign-out errors
+            }
+            if (code === 'auth/requires-recent-login') {
+                throw new Error(getAuthErrorMessage(error));
+            }
+        }
+    }
+
+    // 3. Clear user-scoped local storage & cached Google session
+    await clearUserData(uid);
+    const googlePkg = getGoogleSigninModule();
+    if (googlePkg) {
+        try {
+            await googlePkg.GoogleSignin.signOut();
+        } catch {
+            // Ignore if user did not sign in with Google
         }
     }
 }
