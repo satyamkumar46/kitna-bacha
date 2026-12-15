@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./assets/images/icon.png" alt="Kitna Bacha Logo" width="110" />
   <h1>Kitna Bacha</h1>
-  <p><strong>Student Expense Compass — Know how much you can spend today, never run out before month-end.</strong></p>
+  <p><strong>Expense Compass — Know how much you can spend today, never run out before month-end.</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=white" alt="React Native" />
