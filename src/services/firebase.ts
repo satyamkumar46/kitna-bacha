@@ -70,10 +70,17 @@ export const auth = createAuth();
 
 const googleSigninPkg = getGoogleSigninModule();
 if (googleSigninPkg) {
-  googleSigninPkg.GoogleSignin.configure({
-    webClientId: process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID,
-    offlineAccess: false,
-  });
+  try {
+    const webClientId = process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID;
+    googleSigninPkg.GoogleSignin.configure({
+      ...(webClientId ? { webClientId } : {}),
+      offlineAccess: false,
+    });
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('[GoogleSignin] Failed to configure:', err);
+    }
+  }
 }
 
 export default app;
