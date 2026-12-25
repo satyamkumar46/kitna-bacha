@@ -178,11 +178,119 @@ export default function HomeScreen() {
       ? Math.max(0, Math.round(toNum(dashboard.todayRemaining)))
       : Math.max(0, dailyLimit - todaySpent);
 
-  // Actual percentage used
+  // Actual percentage used & dynamic daily spend status
+  const isOverspent = todaySpent > dailyLimit && todaySpent > 0;
   const percentUsed =
     dailyLimit > 0
       ? Math.round((todaySpent / dailyLimit) * 100)
-      : 0;
+      : isOverspent
+        ? 100
+        : 0;
+  const overspentAmount = isOverspent ? Math.round(todaySpent - dailyLimit) : 0;
+  const isNearLimit = !isOverspent && percentUsed >= 85;
+  const isGettingClose = !isOverspent && percentUsed >= 60 && percentUsed < 85;
+
+  const orangeAccent = isDark ? '#FB923C' : '#EA580C';
+  const orangeBg = isDark ? '#3B1D0E' : '#FFF7ED';
+
+  const spendStatus = isOverspent
+    ? {
+        barColor: colors.danger,
+        trackColor: colors.dangerBg,
+        badgeBg: colors.dangerBg,
+        badgeDot: colors.danger,
+        badgeTextColor: colors.dangerText,
+        badgeLabel: 'Overspent',
+        percentColor: colors.dangerText,
+        tipIcon: 'alert-circle' as const,
+        tipIconColor: colors.danger,
+        tipTextColor: colors.dangerText,
+      }
+    : isNearLimit
+      ? {
+          barColor: orangeAccent,
+          trackColor: orangeBg,
+          badgeBg: orangeBg,
+          badgeDot: orangeAccent,
+          badgeTextColor: orangeAccent,
+          badgeLabel: 'Near limit',
+          percentColor: orangeAccent,
+          tipIcon: 'warning-outline' as const,
+          tipIconColor: orangeAccent,
+          tipTextColor: orangeAccent,
+        }
+      : isGettingClose
+        ? {
+            barColor: colors.warning,
+            trackColor: colors.warningBg,
+            badgeBg: colors.warningBg,
+            badgeDot: colors.warning,
+            badgeTextColor: colors.warningText,
+            badgeLabel: 'Getting close',
+            percentColor: colors.warningText,
+            tipIcon: 'time-outline' as const,
+            tipIconColor: colors.warning,
+            tipTextColor: colors.warningText,
+          }
+        : {
+            barColor: colors.primary,
+            trackColor: colors.surfaceSecondary,
+            badgeBg: colors.successBg,
+            badgeDot: '#16A34A',
+            badgeTextColor: colors.successText,
+            badgeLabel: 'Safe to spend',
+            percentColor: colors.primary,
+            tipIcon: 'bulb-outline' as const,
+            tipIconColor: colors.primary,
+            tipTextColor: colors.textMuted,
+          };
+
+  // Monthly target spend status (effectiveBudget = monthlyAllowance - savingsTarget)
+  const monthlyOverspent =
+    totalSpentThisMonth > effectiveBudget && totalSpentThisMonth > 0;
+  const monthlyPercentUsed =
+    effectiveBudget > 0
+      ? Math.round((totalSpentThisMonth / effectiveBudget) * 100)
+      : monthlyOverspent
+        ? 100
+        : 0;
+  const monthlyNearTarget = !monthlyOverspent && monthlyPercentUsed >= 75;
+
+  const monthlySpentColor = monthlyOverspent
+    ? colors.dangerText
+    : monthlyNearTarget
+      ? colors.warningText
+      : colors.textPrimary;
+
+  const monthlyLeftColor = monthlyOverspent
+    ? colors.dangerText
+    : monthlyNearTarget
+      ? colors.warningText
+      : undefined;
+
+  const monthlySpentBadgeBg = monthlyOverspent
+    ? colors.dangerBg
+    : monthlyNearTarget
+      ? colors.warningBg
+      : undefined;
+
+  const monthlySpentIconColor = monthlyOverspent
+    ? colors.danger
+    : monthlyNearTarget
+      ? colors.warning
+      : '#EA580C';
+
+  const monthlyLeftBadgeBg = monthlyOverspent
+    ? colors.dangerBg
+    : monthlyNearTarget
+      ? colors.warningBg
+      : undefined;
+
+  const monthlyLeftIconColor = monthlyOverspent
+    ? colors.danger
+    : monthlyNearTarget
+      ? colors.warning
+      : '#16A34A';
 
   const handleAddExpense = async () => {
     const numAmount = Number(newAmount);
@@ -315,9 +423,19 @@ export default function HomeScreen() {
             {/* Top row */}
             <View style={styles.todayHeaderRow}>
               <Text style={styles.todayTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Today you can spend</Text>
-              <View style={styles.safeBadge}>
-                <View style={styles.safeDot} />
-                <Text style={styles.safeBadgeText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}>Safe to spend</Text>
+              <View style={[styles.safeBadge, { backgroundColor: spendStatus.badgeBg }]}>
+                {isOverspent ? (
+                  <Ionicons name="alert-circle" size={ms(13)} color={spendStatus.badgeDot} />
+                ) : (
+                  <View style={[styles.safeDot, { backgroundColor: spendStatus.badgeDot }]} />
+                )}
+                <Text
+                  style={[styles.safeBadgeText, { color: spendStatus.badgeTextColor }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                >
+                  {spendStatus.badgeLabel}
+                </Text>
               </View>
             </View>
 
@@ -336,33 +454,43 @@ export default function HomeScreen() {
             {/* Spent subtitle & Percentage */}
             <View style={styles.limitInfoRow}>
               <View style={styles.spentBulletRow}>
-                <View style={styles.spentDot} />
+                <View style={[styles.spentDot, { backgroundColor: spendStatus.barColor }]} />
                 <Text style={styles.spentLimitText}>
                   Spent {currency}{todaySpent.toLocaleString('en-IN')} of {currency}{dailyLimit.toLocaleString('en-IN')} daily limit
                 </Text>
               </View>
-              <Text style={styles.percentText} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}>{percentUsed}% used</Text>
+              <Text
+                style={[styles.percentText, { color: spendStatus.percentColor }]}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+              >
+                {dailyLimit > 0 ? `${percentUsed}% used` : isOverspent ? 'Over limit' : '0% used'}
+              </Text>
             </View>
 
             {/* Progress Bar */}
-            <View style={styles.progressBarTrack}>
+            <View style={[styles.progressBarTrack, { backgroundColor: spendStatus.trackColor }]}>
               <View
                 style={[
                   styles.progressBarFill,
-                  { width: `${Math.min(100, percentUsed)}%` },
+                  {
+                    width: `${Math.min(100, percentUsed)}%`,
+                    backgroundColor: spendStatus.barColor,
+                  },
                 ]}
               />
             </View>
 
             {/* Tip Banner */}
             <View style={styles.tipRow}>
-              <Ionicons name="bulb-outline" size={ms(15)} color="#0D5C4E" />
-              <Text style={styles.tipText}>
-                {percentUsed > 100
-                  ? 'Daily limit exceeded! Consider saving on upcoming days.'
-                  : percentUsed > 75
-                    ? "Careful! You're approaching your daily limit."
-                    : `You're on track! ${currency}${todayRemaining} safe to spend today.`}
+              <Ionicons name={spendStatus.tipIcon} size={ms(15)} color={spendStatus.tipIconColor} />
+              <Text style={[styles.tipText, { color: spendStatus.tipTextColor }]}>
+                {isOverspent
+                  ? `Daily limit exceeded by ${currency}${overspentAmount.toLocaleString('en-IN')}! Consider saving on upcoming days.`
+                  : isNearLimit
+                    ? `Almost at your daily limit! Only ${currency}${todayRemaining.toLocaleString('en-IN')} left today.`
+                    : isGettingClose
+                      ? `Getting close to your daily target (${percentUsed}% used).`
+                      : `You're on track! ${currency}${todayRemaining.toLocaleString('en-IN')} safe to spend today.`}
               </Text>
             </View>
           </View>
@@ -373,12 +501,12 @@ export default function HomeScreen() {
             <View style={styles.statCard}>
               <View style={styles.statCardHeader}>
                 <Text style={styles.statCardTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Spent this month</Text>
-                <View style={styles.spentBadgeIcon}>
-                  <Feather name="trending-up" size={ms(13)} color="#EA580C" />
+                <View style={[styles.spentBadgeIcon, monthlySpentBadgeBg ? { backgroundColor: monthlySpentBadgeBg } : null]}>
+                  <Feather name="trending-up" size={ms(13)} color={monthlySpentIconColor} />
                 </View>
               </View>
               <Text
-                style={styles.statAmount}
+                style={[styles.statAmount, { color: monthlySpentColor }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
@@ -395,12 +523,12 @@ export default function HomeScreen() {
             <View style={styles.statCard}>
               <View style={styles.statCardHeader}>
                 <Text style={styles.statCardTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Left this month</Text>
-                <View style={styles.leftBadgeIcon}>
-                  <Ionicons name="calendar-outline" size={ms(13)} color="#16A34A" />
+                <View style={[styles.leftBadgeIcon, monthlyLeftBadgeBg ? { backgroundColor: monthlyLeftBadgeBg } : null]}>
+                  <Ionicons name="calendar-outline" size={ms(13)} color={monthlyLeftIconColor} />
                 </View>
               </View>
               <Text
-                style={[styles.statAmount, styles.leftAmount]}
+                style={[styles.statAmount, styles.leftAmount, monthlyLeftColor ? { color: monthlyLeftColor } : null]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
