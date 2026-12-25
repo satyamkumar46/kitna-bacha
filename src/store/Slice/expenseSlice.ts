@@ -36,6 +36,8 @@ export interface ExpenseItem {
     paymentMode: 'UPI' | 'Cash' | 'Card' | 'NetBanking';
     date: string;
     notes?: string;
+    source?: 'MANUAL' | 'SHARE_INTENT';
+    transactionId?: string;
 }
 
 export interface ExpenseState {

@@ -10,6 +10,7 @@ import type {
   CompositeNavigationProp,
   NavigatorScreenParams,
 } from '@react-navigation/native';
+import type { SharedContent } from '@/types/shareIntent';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -27,6 +28,7 @@ export type RootStackParamList = {
   AddExpense: undefined;
   AIChat: undefined;
   Settings: undefined;
+  ImportTransaction: { sharedContent: SharedContent };
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

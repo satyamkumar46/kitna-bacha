@@ -22,6 +22,8 @@ export interface CreateExpensePayload {
     paymentMode: 'UPI' | 'Cash' | 'Card' | 'NetBanking';
     date: string;
     notes?: string;
+    source?: 'MANUAL' | 'SHARE_INTENT';
+    transactionId?: string;
 }
 
 export type UpdateExpensePayload = Partial<CreateExpensePayload>;
@@ -57,6 +59,8 @@ interface BackendExpense {
     date: string;
     notes?: string;
     description?: string;
+    source?: 'MANUAL' | 'SHARE_INTENT';
+    transactionId?: string;
 }
 
 interface BackendExpenseList {
@@ -121,6 +125,8 @@ function normalizeExpense(
         ),
         date: parsedDate.toISOString(),
         notes: expense.notes || expense.description || '',
+        ...(expense.source ? { source: expense.source } : {}),
+        ...(expense.transactionId ? { transactionId: expense.transactionId } : {}),
     };
 }
 

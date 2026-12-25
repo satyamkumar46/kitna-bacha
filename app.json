@@ -24,6 +24,7 @@
       "favicon": "./assets/images/icon.png"
     },
     "plugins": [
+      "./plugins/withAndroidShareIntent",
       "@react-native-google-signin/google-signin",
       [
         "expo-splash-screen",
