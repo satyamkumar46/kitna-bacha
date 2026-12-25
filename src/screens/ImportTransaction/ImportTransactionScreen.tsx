@@ -5,7 +5,11 @@ import {
   recordImportedTransaction,
 } from '@/services/duplicateDetectionService';
 import { auth } from '@/services/firebase';
-import { cleanupSharedTempFiles, setDeferredShare } from '@/services/shareIntentService';
+import {
+  cleanupSharedTempFiles,
+  extractTextFromSharedMedia,
+  setDeferredShare,
+} from '@/services/shareIntentService';
 import { parseSharedContent } from '@/services/shareParser';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchDashboardAnalyticsThunk } from '@/store/Slice/analyticsSlice';
@@ -102,9 +106,20 @@ export default function ImportTransactionScreen({ route, navigation }: Props) {
     (state) => state.expenses.transactions
   );
 
+  const [ocrText, setOcrText] = useState<string | null>(null);
+  const [isExtractingMedia, setIsExtractingMedia] = useState(false);
+
+  const effectiveSharedContent = useMemo(
+    () =>
+      ocrText && !sharedContent.text?.trim()
+        ? { ...sharedContent, text: ocrText }
+        : sharedContent,
+    [sharedContent, ocrText]
+  );
+
   const parseResult = useMemo(
-    () => parseSharedContent(sharedContent),
-    [sharedContent]
+    () => parseSharedContent(effectiveSharedContent),
+    [effectiveSharedContent]
   );
   const { transaction, warnings, mediaKind, attachmentCount } = parseResult;
 
@@ -119,14 +134,65 @@ export default function ImportTransactionScreen({ route, navigation }: Props) {
   const [transactionId, setTransactionId] = useState(
     transaction.transactionId ?? ''
   );
-  const [category, setCategory] = useState<ExpenseCategory>('Other');
+  const [category, setCategory] = useState<ExpenseCategory>(
+    transaction.suggestedCategory
+  );
   const [paymentMode, setPaymentMode] = useState<
     'UPI' | 'Cash' | 'Card' | 'NetBanking'
-  >(transaction.paymentMethod === 'UPI' ? 'UPI' : 'UPI');
+  >(transaction.detectedPaymentMode);
   const [notes, setNotes] = useState(
     transaction.sourceApp ? `Imported from ${transaction.sourceApp}` : ''
   );
   const [isSaving, setIsSaving] = useState(false);
+
+  // On-device OCR / PDF text extraction when a receipt image or PDF is shared without text
+  useEffect(() => {
+    const uris = sharedContent.uris ?? [];
+    if (uris.length === 0 || sharedContent.text?.trim()) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsExtractingMedia(true);
+
+    void extractTextFromSharedMedia(uris, sharedContent.mimeType)
+      .then((extracted) => {
+        if (cancelled || !extracted.trim()) return;
+        setOcrText(extracted);
+        const parsed = parseSharedContent({ ...sharedContent, text: extracted });
+        const txn = parsed.transaction;
+        if (txn.amount !== null) {
+          setAmountText((prev) => (prev.trim() ? prev : String(txn.amount)));
+        }
+        if (txn.merchant) {
+          setMerchant((prev) => (prev.trim() ? prev : txn.merchant ?? ''));
+        }
+        if (txn.transactionDate) {
+          setDateInput(formatDateInput(txn.transactionDate));
+        }
+        if (txn.transactionId) {
+          setTransactionId((prev) => (prev.trim() ? prev : txn.transactionId ?? ''));
+        }
+        if (txn.suggestedCategory !== 'Other') {
+          setCategory(txn.suggestedCategory);
+        }
+        setPaymentMode(txn.detectedPaymentMode);
+        if (txn.sourceApp) {
+          setNotes((prev) =>
+            prev.trim() ? prev : `Imported from ${txn.sourceApp}`
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsExtractingMedia(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sharedContent]);
 
   // Clean up temporary copied files when leaving the screen
   useEffect(() => {
@@ -399,16 +465,37 @@ export default function ImportTransactionScreen({ route, navigation }: Props) {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Source App & Status Badges */}
+          {/* Source App, Type & Status Badges */}
           <View style={styles.metaRow}>
-            <View style={styles.sourceBadge}>
-              <Feather name="share-2" size={ms(13)} color={colors.primary} />
-              <Text
-                style={styles.sourceBadgeText}
-                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
-              >
-                {transaction.sourceApp ?? 'Shared Content'}
-              </Text>
+            <View style={styles.metaLeftGroup}>
+              <View style={styles.sourceBadge}>
+                <Feather name="share-2" size={ms(13)} color={colors.primary} />
+                <Text
+                  style={styles.sourceBadgeText}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                >
+                  {transaction.sourceApp ?? 'Shared Content'}
+                </Text>
+              </View>
+
+              {transaction.transactionType !== 'UNKNOWN' && (
+                <View
+                  style={[
+                    styles.typeBadge,
+                    transaction.transactionType === 'INCOME' && styles.incomeTypeBadge,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.typeBadgeText,
+                      transaction.transactionType === 'INCOME' && styles.incomeTypeText,
+                    ]}
+                    maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                  >
+                    {transaction.transactionType === 'INCOME' ? 'Income' : 'Expense'}
+                  </Text>
+                </View>
+              )}
             </View>
 
             <View style={[styles.statusBadge, { backgroundColor: statusMeta.bg }]}>
@@ -425,6 +512,25 @@ export default function ImportTransactionScreen({ route, navigation }: Props) {
               </Text>
             </View>
           </View>
+
+          {/* On-device OCR extraction indicator */}
+          {isExtractingMedia && (
+            <View style={styles.ocrLoadingBox}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.ocrLoadingText}>
+                Reading receipt on-device (offline OCR)...
+              </Text>
+            </View>
+          )}
+
+          {!isExtractingMedia && Boolean(ocrText) && parseResult.isRecognizedTransaction && (
+            <View style={styles.ocrSuccessBox}>
+              <Ionicons name="sparkles" size={ms(15)} color={colors.successText} />
+              <Text style={styles.ocrSuccessText}>
+                Auto-detected details from receipt image. Please verify before saving.
+              </Text>
+            </View>
+          )}
 
           {/* Warnings / Notices */}
           {warnings.length > 0 && (
@@ -721,6 +827,63 @@ const createStyles = (colors: AppColors, isDark: boolean) =>
       alignItems: 'center',
       marginBottom: ms(14),
       gap: ms(10),
+    },
+    metaLeftGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: ms(8),
+      flexShrink: 1,
+    },
+    typeBadge: {
+      paddingHorizontal: ms(10),
+      paddingVertical: ms(5),
+      borderRadius: ms(14),
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    incomeTypeBadge: {
+      backgroundColor: colors.warningBg,
+      borderColor: 'transparent',
+    },
+    typeBadgeText: {
+      fontSize: fs(11.5),
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    incomeTypeText: {
+      color: colors.warningText,
+    },
+    ocrLoadingBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: ms(10),
+      backgroundColor: colors.infoBg,
+      borderRadius: ms(12),
+      padding: ms(12),
+      marginBottom: ms(14),
+    },
+    ocrLoadingText: {
+      fontSize: fs(12.5),
+      fontWeight: '600',
+      color: colors.infoText,
+      flex: 1,
+    },
+    ocrSuccessBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: ms(8),
+      backgroundColor: colors.successBg,
+      borderRadius: ms(12),
+      padding: ms(12),
+      marginBottom: ms(14),
+    },
+    ocrSuccessText: {
+      fontSize: fs(12.5),
+      fontWeight: '600',
+      color: colors.successText,
+      flex: 1,
     },
     sourceBadge: {
       flexDirection: 'row',

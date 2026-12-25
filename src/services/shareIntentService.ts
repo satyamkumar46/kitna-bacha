@@ -5,6 +5,8 @@ interface NativeShareIntentModule {
   getInitialShare(): Promise<Partial<SharedContent> | null>;
   clearPendingShare(): void;
   cleanupTempFiles(): Promise<boolean>;
+  extractTextFromImage?(uriString: string): Promise<string>;
+  extractTextFromPdf?(uriString: string): Promise<string>;
   addListener(eventName: string): void;
   removeListeners(count: number): void;
 }
@@ -131,6 +133,44 @@ export async function cleanupSharedTempFiles(): Promise<void> {
   } catch {
     // Non-fatal cleanup error
   }
+}
+
+/**
+ * Extracts text locally on-device from shared receipt images or PDFs using
+ * Google ML Kit Text Recognition + Android PdfRenderer. Never uploads files externally.
+ */
+export async function extractTextFromSharedMedia(
+  uris: string[],
+  mimeType: string
+): Promise<string> {
+  const mod = getNativeModule();
+  if (!mod || uris.length === 0) {
+    return '';
+  }
+
+  const chunks: string[] = [];
+  const lowerMime = mimeType.toLowerCase();
+
+  for (const uri of uris.slice(0, 3)) {
+    const lowerUri = uri.toLowerCase();
+    const isPdf = lowerUri.endsWith('.pdf') || lowerMime === 'application/pdf';
+
+    try {
+      let extracted = '';
+      if (isPdf && typeof mod.extractTextFromPdf === 'function') {
+        extracted = await mod.extractTextFromPdf(uri);
+      } else if (!isPdf && typeof mod.extractTextFromImage === 'function') {
+        extracted = await mod.extractTextFromImage(uri);
+      }
+      if (extracted && extracted.trim().length > 0) {
+        chunks.push(extracted.trim());
+      }
+    } catch {
+      // Continue trying remaining attachments if one fails
+    }
+  }
+
+  return chunks.join('\n\n');
 }
 
 // ---------------------------------------------------------------------------

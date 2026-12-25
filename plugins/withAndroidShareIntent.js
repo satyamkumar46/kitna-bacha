@@ -1,5 +1,6 @@
 const {
   withAndroidManifest,
+  withAppBuildGradle,
   withMainActivity,
   withMainApplication,
   withDangerousMod,
@@ -8,9 +9,11 @@ const fs = require('fs');
 const path = require('path');
 
 const SHARE_INTENT_MARKER = 'KITNA_BACHA_SHARE_INTENT';
+const MLKIT_DEP = 'implementation("com.google.mlkit:text-recognition:16.0.1")';
 
 /**
- * 1. Inject ACTION_SEND & ACTION_SEND_MULTIPLE intent filters into MainActivity.
+ * 1. Inject separate ACTION_SEND & ACTION_SEND_MULTIPLE intent filters per MIME type
+ * into MainActivity for maximum Android Sharesheet compatibility across OEMs.
  */
 function withShareIntentManifest(config) {
   return withAndroidManifest(config, (modConfig) => {
@@ -31,8 +34,9 @@ function withShareIntentManifest(config) {
       return modConfig;
     }
 
-    // Ensure singleTask so warm-start shares hit onNewIntent instead of creating duplicate tasks
+    // Ensure singleTask + exported=true so external apps can target MainActivity
     mainActivity.$['android:launchMode'] = 'singleTask';
+    mainActivity.$['android:exported'] = 'true';
 
     if (!Array.isArray(mainActivity['intent-filter'])) {
       mainActivity['intent-filter'] = [];
@@ -40,34 +44,32 @@ function withShareIntentManifest(config) {
 
     const existingFilters = mainActivity['intent-filter'];
 
-    const hasAction = (actionName, mimeType) =>
+    const hasExactFilter = (actionName, mimeType) =>
       existingFilters.some((filter) => {
         const actions = filter.action || [];
         const data = filter.data || [];
         return (
-          actions.some((a) => a.$?.['android:name'] === actionName) &&
+          actions.length === 1 &&
+          actions[0].$?.['android:name'] === actionName &&
           data.some((d) => d.$?.['android:mimeType'] === mimeType)
         );
       });
 
-    const supportedMimeTypes = ['text/plain', 'image/*', 'application/pdf'];
     const supportedActions = [
       'android.intent.action.SEND',
       'android.intent.action.SEND_MULTIPLE',
     ];
+    const supportedMimeTypes = ['text/plain', 'image/*', 'application/pdf'];
 
     for (const actionName of supportedActions) {
-      const missingMimes = supportedMimeTypes.filter(
-        (mime) => !hasAction(actionName, mime)
-      );
-      if (missingMimes.length > 0) {
-        existingFilters.push({
-          action: [{ $: { 'android:name': actionName } }],
-          category: [{ $: { 'android:name': 'android.intent.category.DEFAULT' } }],
-          data: missingMimes.map((mime) => ({
-            $: { 'android:mimeType': mime },
-          })),
-        });
+      for (const mimeType of supportedMimeTypes) {
+        if (!hasExactFilter(actionName, mimeType)) {
+          existingFilters.push({
+            action: [{ $: { 'android:name': actionName } }],
+            category: [{ $: { 'android:name': 'android.intent.category.DEFAULT' } }],
+            data: [{ $: { 'android:mimeType': mimeType } }],
+          });
+        }
       }
     }
 
@@ -76,7 +78,24 @@ function withShareIntentManifest(config) {
 }
 
 /**
- * 2. Generate Kotlin native files for ShareIntentStore, ShareIntentModule, and ShareIntentPackage.
+ * 2. Add on-device Google ML Kit Text Recognition dependency to app/build.gradle.
+ */
+function withShareIntentGradle(config) {
+  return withAppBuildGradle(config, (modConfig) => {
+    let contents = modConfig.modResults.contents;
+    if (!contents.includes('com.google.mlkit:text-recognition')) {
+      contents = contents.replace(
+        'dependencies {',
+        `dependencies {\n    // On-device OCR for shared UPI receipt images and PDFs\n    ${MLKIT_DEP}`
+      );
+      modConfig.modResults.contents = contents;
+    }
+    return modConfig;
+  });
+}
+
+/**
+ * 3. Generate Kotlin native files for ShareIntentStore, ShareIntentModule, and ShareIntentPackage.
  */
 function withShareIntentKotlinFiles(config) {
   return withDangerousMod(config, [
@@ -359,6 +378,13 @@ object ShareIntentStore {
 
       const moduleKt = `package ${androidPackage}.shareintent
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -366,6 +392,12 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
+import java.util.concurrent.Executors
 
 class ShareIntentModule(
   private val reactContext: ReactApplicationContext,
@@ -374,7 +406,10 @@ class ShareIntentModule(
   companion object {
     const val MODULE_NAME = "ShareIntentModule"
     const val EVENT_NAME = "onShareIntentReceived"
+    private const val MAX_PDF_PAGES = 3
   }
+
+  private val ocrExecutor = Executors.newSingleThreadExecutor()
 
   override fun getName(): String = MODULE_NAME
 
@@ -387,6 +422,7 @@ class ShareIntentModule(
 
   override fun invalidate() {
     ShareIntentStore.setListener(null)
+    ocrExecutor.shutdownNow()
     super.invalidate()
   }
 
@@ -416,6 +452,99 @@ class ShareIntentModule(
       promise.resolve(cleaned)
     } catch (e: Exception) {
       promise.reject("SHARE_CLEANUP_ERROR", "Unable to clean temporary shared files", e)
+    }
+  }
+
+  /**
+   * On-device OCR for shared receipt images using Google ML Kit Text Recognition.
+   * Sorts text blocks top-to-bottom for clean receipt parsing. Images never leave the device.
+   */
+  @ReactMethod
+  fun extractTextFromImage(uriString: String, promise: Promise) {
+    ocrExecutor.execute {
+      try {
+        val uri = Uri.parse(uriString)
+        val image = try {
+          InputImage.fromFilePath(reactContext, uri)
+        } catch (_: Exception) {
+          val path = uri.path ?: throw IllegalArgumentException("Invalid image path")
+          val bmp = BitmapFactory.decodeFile(path)
+            ?: throw IllegalStateException("Unable to decode image bitmap")
+          InputImage.fromBitmap(bmp, 0)
+        }
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+          val result = Tasks.await(recognizer.process(image))
+          val ordered = result.textBlocks
+            .sortedWith(compareBy({ it.boundingBox?.top ?: Int.MAX_VALUE }, { it.boundingBox?.left ?: Int.MAX_VALUE }))
+            .joinToString("\\n") { it.text.trim() }
+          promise.resolve(ordered.ifBlank { result.text ?: "" })
+        } finally {
+          recognizer.close()
+        }
+      } catch (e: Exception) {
+        promise.reject("OCR_IMAGE_ERROR", "Unable to read text from shared image", e)
+      }
+    }
+  }
+
+  /**
+   * On-device PDF text extraction: renders up to the first 3 pages locally via PdfRenderer
+   * and runs Google ML Kit Text Recognition on-device.
+   */
+  @ReactMethod
+  fun extractTextFromPdf(uriString: String, promise: Promise) {
+    ocrExecutor.execute {
+      var pfd: ParcelFileDescriptor? = null
+      var renderer: PdfRenderer? = null
+      val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+      try {
+        val uri = Uri.parse(uriString)
+        pfd = if (uri.scheme == "file" && uri.path != null) {
+          ParcelFileDescriptor.open(File(uri.path!!), ParcelFileDescriptor.MODE_READ_ONLY)
+        } else {
+          reactContext.contentResolver.openFileDescriptor(uri, "r")
+        }
+
+        if (pfd == null) {
+          promise.resolve("")
+          return@execute
+        }
+
+        renderer = PdfRenderer(pfd)
+        val pageCount = renderer.pageCount.coerceAtMost(MAX_PDF_PAGES)
+        val combined = StringBuilder()
+
+        for (i in 0 until pageCount) {
+          val page = renderer.openPage(i)
+          val scale = 2
+          val width = (page.width * scale).coerceAtMost(2048)
+          val height = (page.height * scale).coerceAtMost(2896)
+          val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+          try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            val inputImage = InputImage.fromBitmap(bitmap, 0)
+            val result = Tasks.await(recognizer.process(inputImage))
+            if (!result.text.isNullOrBlank()) {
+              if (combined.isNotEmpty()) combined.append("\\n")
+              combined.append(result.text.trim())
+            }
+          } finally {
+            bitmap.recycle()
+            page.close()
+          }
+        }
+
+        promise.resolve(combined.toString())
+      } catch (e: Exception) {
+        promise.reject("OCR_PDF_ERROR", "Unable to extract text from shared PDF", e)
+      } finally {
+        try { recognizer.close() } catch (_: Exception) {}
+        try { renderer?.close() } catch (_: Exception) {}
+        try { pfd?.close() } catch (_: Exception) {}
+      }
     }
   }
 
@@ -487,13 +616,27 @@ class ShareIntentPackage : ReactPackage {
       fs.writeFileSync(path.join(targetDir, 'ShareIntentModule.kt'), moduleKt, 'utf8');
       fs.writeFileSync(path.join(targetDir, 'ShareIntentPackage.kt'), packageKt, 'utf8');
 
+      // Ensure R8/ProGuard never strips ShareIntentModule @ReactMethod entries or ML Kit classes
+      const proguardPath = path.join(
+        modConfig.modRequest.platformProjectRoot,
+        'app',
+        'proguard-rules.pro'
+      );
+      if (fs.existsSync(proguardPath)) {
+        const existingProguard = fs.readFileSync(proguardPath, 'utf8');
+        if (!existingProguard.includes(`${androidPackage}.shareintent`)) {
+          const rules = `\n# Kitna Bacha Share Intent & On-Device ML Kit OCR\n-keep class ${androidPackage}.shareintent.** { *; }\n-keep class com.google.mlkit.** { *; }\n`;
+          fs.writeFileSync(proguardPath, existingProguard + rules, 'utf8');
+        }
+      }
+
       return modConfig;
     },
   ]);
 }
 
 /**
- * 3. Wire MainActivity.kt (onCreate + onNewIntent) to forward incoming share intents.
+ * 4. Wire MainActivity.kt (onCreate + onNewIntent) to forward incoming share intents.
  */
 function withShareIntentMainActivity(config) {
   return withMainActivity(config, (modConfig) => {
@@ -536,7 +679,7 @@ function withShareIntentMainActivity(config) {
 }
 
 /**
- * 4. Register ShareIntentPackage in MainApplication.kt.
+ * 5. Register ShareIntentPackage in MainApplication.kt.
  */
 function withShareIntentMainApplication(config) {
   return withMainApplication(config, (modConfig) => {
@@ -566,6 +709,7 @@ function withShareIntentMainApplication(config) {
 
 function withAndroidShareIntent(config) {
   config = withShareIntentManifest(config);
+  config = withShareIntentGradle(config);
   config = withShareIntentKotlinFiles(config);
   config = withShareIntentMainActivity(config);
   config = withShareIntentMainApplication(config);

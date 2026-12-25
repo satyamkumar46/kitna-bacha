@@ -1,12 +1,14 @@
 import type { ImportedTransaction } from '@/types/shareIntent';
 import {
   detectPaymentMethod,
+  detectPaymentMode,
   detectStatus,
   detectTransactionType,
   extractAmount,
   extractDate,
   extractMerchant,
   extractTransactionId,
+  inferCategory,
   sanitizeMerchantName,
 } from './common';
 
@@ -28,7 +30,7 @@ export function parseGooglePayText(text: string): ImportedTransaction {
   }
 
   const gpayTxnMatch = text.match(
-    /(?:upi\s*transaction\s*id|google\s*transaction\s*id)\s*[:#-]?\s*([A-Za-z0-9]{8,36})/i
+    /(?:upi\s*transaction\s*id|google\s*transaction\s*id)\s*[:#-]?\s*\n?\s*([A-Za-z0-9]{8,36})/i
   );
 
   return {
@@ -37,6 +39,8 @@ export function parseGooglePayText(text: string): ImportedTransaction {
     transactionDate: extractDate(text),
     transactionId: gpayTxnMatch?.[1]?.trim() || extractTransactionId(text),
     paymentMethod: detectPaymentMethod(text) === 'UNKNOWN' ? 'UPI' : detectPaymentMethod(text),
+    detectedPaymentMode: detectPaymentMode(text),
+    suggestedCategory: inferCategory(merchant, text),
     transactionType: detectTransactionType(text),
     status,
     sourceApp: 'Google Pay',

@@ -47,6 +47,8 @@ export function parseTransactionText(rawText: string): ImportedTransaction {
       transactionDate: null,
       transactionId: null,
       paymentMethod: 'UNKNOWN',
+      detectedPaymentMode: 'UPI',
+      suggestedCategory: 'Other',
       transactionType: 'UNKNOWN',
       status: 'UNKNOWN',
       sourceApp: null,

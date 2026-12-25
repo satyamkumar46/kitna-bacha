@@ -1,3 +1,5 @@
+import type { ExpenseCategory } from '@/store/Slice/expenseSlice';
+
 export interface SharedContent {
   action: 'SEND' | 'SEND_MULTIPLE';
   mimeType: string;
@@ -12,6 +14,8 @@ export interface ImportedTransaction {
   transactionDate: string | null; // ISO date string (YYYY-MM-DD or full ISO)
   transactionId: string | null;
   paymentMethod: 'UPI' | 'OTHER' | 'UNKNOWN';
+  detectedPaymentMode: 'UPI' | 'Cash' | 'Card' | 'NetBanking';
+  suggestedCategory: ExpenseCategory;
   transactionType: 'EXPENSE' | 'INCOME' | 'UNKNOWN';
   status: 'SUCCESS' | 'FAILED' | 'UNKNOWN';
   sourceApp: string | null;
